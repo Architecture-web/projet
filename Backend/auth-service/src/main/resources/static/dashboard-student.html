@@ -497,6 +497,11 @@
         const status = document.getElementById('gamifStatus');
         status.textContent = 'Service de gamification indisponible (' + err.message + '). Vérifiez qu\'il tourne sur ' + GAMIFICATION_API + '.';
         status.classList.remove('hidden');
+        // Ne pas laisser « … » à l'écran quand le service est arrêté
+        document.getElementById('userXpBadge').textContent = '— XP';
+        document.getElementById('userLevelBadge').textContent = 'Niv. —';
+        document.getElementById('metricXp').textContent = '— XP';
+        document.getElementById('metricRank').textContent = 'Service de gamification indisponible';
         document.getElementById('badgesGrid').innerHTML = '';
         document.getElementById('certList').innerHTML = '';
         document.getElementById('leaderboardList').innerHTML = '';
