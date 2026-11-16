@@ -71,9 +71,9 @@
         <!-- XP Pill -->
         <div class="hidden sm:flex items-center space-x-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold font-mono">
           <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-600 fill-amber-500"></i>
-          <span id="userXpBadge">450 XP</span>
+          <span id="userXpBadge">… XP</span>
           <span class="text-amber-400">&bull;</span>
-          <span class="text-[10px] uppercase text-amber-700">Niv. 4</span>
+          <span id="userLevelBadge" class="text-[10px] uppercase text-amber-700">Niv. …</span>
         </div>
 
         <!-- User info -->
@@ -137,8 +137,8 @@
           <span class="text-xs font-medium">Points d'Expérience</span>
           <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
         </div>
-        <div class="text-2xl font-extrabold text-slate-900 font-mono" id="metricXp">450 XP</div>
-        <div class="text-[11px] text-slate-500 font-medium mt-1">Rang #12 de la promotion</div>
+        <div class="text-2xl font-extrabold text-slate-900 font-mono" id="metricXp">… XP</div>
+        <div class="text-[11px] text-slate-500 font-medium mt-1" id="metricRank">Chargement du classement…</div>
       </div>
 
       <div class="card-clean p-5">
@@ -329,28 +329,32 @@
             <i data-lucide="award" class="w-4 h-4 text-amber-500"></i>
             <span>Mes Badges Obtenus</span>
           </h3>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70 text-center">
-              <div class="text-xl">⚡</div>
-              <div class="text-xs font-bold text-slate-800 mt-1">Docker Runner</div>
-              <div class="text-[10px] text-slate-500 font-mono">+100 XP</div>
-            </div>
-            <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70 text-center">
-              <div class="text-xl">🏆</div>
-              <div class="text-xs font-bold text-slate-800 mt-1">Top Coder Java</div>
-              <div class="text-[10px] text-slate-500 font-mono">+150 XP</div>
-            </div>
-            <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70 text-center">
-              <div class="text-xl">🎯</div>
-              <div class="text-xs font-bold text-slate-800 mt-1">Sans Faute</div>
-              <div class="text-[10px] text-slate-500 font-mono">+80 XP</div>
-            </div>
-            <div class="p-3 rounded-lg border border-dashed border-slate-300 bg-white text-center opacity-70">
-              <div class="text-xl">🔒</div>
-              <div class="text-xs font-bold text-slate-400 mt-1">Architecte AWD</div>
-              <div class="text-[10px] text-slate-400 font-mono">Bientôt</div>
-            </div>
+          <div id="badgesGrid" class="grid grid-cols-2 gap-2.5">
+            <div class="col-span-2 text-xs text-slate-400">Chargement des badges…</div>
           </div>
+          <div id="gamifStatus" class="hidden mt-3 text-[11px] text-red-600"></div>
+        </div>
+
+        <!-- Certificats (gamification-service) -->
+        <div class="card-clean p-5" id="myCertificates">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2 mb-3">
+            <i data-lucide="file-badge" class="w-4 h-4 text-emerald-600"></i>
+            <span>Mes Certificats</span>
+          </h3>
+          <div id="certList" class="space-y-2">
+            <div class="text-xs text-slate-400">Chargement…</div>
+          </div>
+        </div>
+
+        <!-- Classement (gamification-service) -->
+        <div class="card-clean p-5" id="leaderboard">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2 mb-3">
+            <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i>
+            <span>Classement des meilleurs codeurs</span>
+          </h3>
+          <ol id="leaderboardList" class="space-y-1.5">
+            <li class="text-xs text-slate-400">Chargement…</li>
+          </ol>
         </div>
 
       </div>
@@ -395,6 +399,112 @@
       localStorage.removeItem('skillquest_user');
       window.location.href = "index.html";
     }
+
+    // ===== Intégration gamification-service (XP, niveau, badges, certificats, classement) =====
+    // URL du service (modifiable en dev : localStorage.setItem('skillquest_gamification_api', 'http://localhost:8094'))
+    const GAMIFICATION_API = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8084';
+    const BADGE_ICONS = { FIRST_STEPS: '🚀', CODE_APPRENTICE: '⚡', CODE_WARRIOR: '⚔️', CODE_MASTER: '🏆', COURSE_GRADUATE: '🎓' };
+
+    function esc(value) {
+      return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    async function gamifGet(path) {
+      const res = await fetch(GAMIFICATION_API + path);
+      if (!res.ok) { const err = new Error('HTTP ' + res.status); err.status = res.status; throw err; }
+      return res.json();
+    }
+
+    // Si le profil n'existe pas encore (ex. inscription faite quand le service était arrêté), on l'initialise.
+    async function ensureProfile(userId) {
+      try {
+        return await gamifGet('/api/gamification/profiles/' + userId);
+      } catch (err) {
+        if (err.status !== 404) throw err;
+        await fetch(GAMIFICATION_API + '/api/gamification/profiles', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId })
+        });
+        return gamifGet('/api/gamification/profiles/' + userId);
+      }
+    }
+
+    const fmtDate = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    async function loadGamification() {
+      let me;
+      try { me = JSON.parse(localStorage.getItem('skillquest_user')); } catch (e) { return; }
+      const userId = me && (me.userId || me.id);
+      if (!userId) return;
+
+      try {
+        const profile = await ensureProfile(userId);
+        const [catalog, mine, certified, board] = await Promise.all([
+          gamifGet('/api/gamification/badges'),
+          gamifGet('/api/gamification/badges/user/' + userId),
+          gamifGet('/api/certifications/' + userId),
+          gamifGet('/api/gamification/leaderboard?limit=5')
+        ]);
+
+        // XP, niveau, rang
+        document.getElementById('userXpBadge').textContent = profile.totalXP + ' XP';
+        document.getElementById('userLevelBadge').textContent = 'Niv. ' + profile.currentLevel;
+        document.getElementById('metricXp').textContent = profile.totalXP + ' XP';
+        document.getElementById('metricRank').textContent =
+          'Rang #' + profile.globalRank + ' • encore ' + profile.xpToNextLevel + ' XP pour le niveau ' + (profile.currentLevel + 1);
+
+        // Badges : débloqués en couleur, les autres verrouillés
+        const unlocked = new Map(mine.map(b => [b.codeName, b]));
+        document.getElementById('badgesGrid').innerHTML = catalog.map(b => {
+          const icon = BADGE_ICONS[b.codeName] || '🎖️';
+          const got = unlocked.get(b.codeName);
+          if (got) {
+            return '<div class="p-3 rounded-lg border border-emerald-200 bg-emerald-50/60 text-center">' +
+              '<div class="text-xl">' + icon + '</div>' +
+              '<div class="text-xs font-bold text-slate-800 mt-1">' + esc(b.title) + '</div>' +
+              '<div class="text-[10px] text-emerald-700 font-mono">' + fmtDate(got.unlockedAt) + '</div></div>';
+          }
+          const hint = b.requiredXP != null ? b.requiredXP + ' XP' : esc(b.description);
+          return '<div class="p-3 rounded-lg border border-dashed border-slate-300 bg-white text-center opacity-70">' +
+            '<div class="text-xl">🔒</div>' +
+            '<div class="text-xs font-bold text-slate-400 mt-1">' + esc(b.title) + '</div>' +
+            '<div class="text-[10px] text-slate-400 font-mono">' + hint + '</div></div>';
+        }).join('');
+
+        // Certificats
+        const certs = certified.certificates;
+        document.getElementById('certList').innerHTML = certs.length === 0
+          ? '<div class="text-xs text-slate-400">Aucun certificat pour le moment. Terminez un cours pour en obtenir un.</div>'
+          : certs.map(c =>
+              '<div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70">' +
+              '<div class="text-xs font-bold text-slate-800">' + esc(c.courseTitle) + '</div>' +
+              '<div class="text-[10px] text-slate-500 font-mono mt-0.5">Délivré le ' + fmtDate(c.issuedAt) + '</div>' +
+              '<div class="flex space-x-3 mt-1.5 text-[11px]">' +
+              '<a class="text-sky-700 underline" target="_blank" rel="noopener" href="' + GAMIFICATION_API + '/api/certifications/' + c.id + '/pdf">Télécharger le PDF</a>' +
+              '<a class="text-slate-600 underline" target="_blank" rel="noopener" href="' + GAMIFICATION_API + '/api/certifications/' + c.id + '/verify?hash=' + c.certificateHash + '">Vérifier</a>' +
+              '</div></div>').join('');
+
+        // Classement
+        document.getElementById('leaderboardList').innerHTML = board.map(e => {
+          const mineRow = e.userId === userId;
+          return '<li class="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-md ' +
+            (mineRow ? 'bg-amber-50 border border-amber-200 font-bold' : 'bg-slate-50') + '">' +
+            '<span class="font-mono text-slate-500">#' + e.rank + '</span>' +
+            '<span class="flex-1 mx-3 text-slate-800">' + (mineRow ? 'Vous' : 'Étudiant ' + esc(e.userId.slice(0, 8))) + '</span>' +
+            '<span class="font-mono text-slate-600">' + e.totalXP + ' XP • Niv. ' + e.currentLevel + '</span></li>';
+        }).join('') || '<li class="text-xs text-slate-400">Aucun joueur pour le moment.</li>';
+      } catch (err) {
+        console.error('gamification-service indisponible', err);
+        const status = document.getElementById('gamifStatus');
+        status.textContent = 'Service de gamification indisponible (' + err.message + '). Vérifiez qu\'il tourne sur ' + GAMIFICATION_API + '.';
+        status.classList.remove('hidden');
+        document.getElementById('badgesGrid').innerHTML = '';
+        document.getElementById('certList').innerHTML = '';
+        document.getElementById('leaderboardList').innerHTML = '';
+      }
+      lucide.createIcons();
+    }
+
+    loadGamification();
 
     lucide.createIcons();
   </script>
