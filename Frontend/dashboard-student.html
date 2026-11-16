@@ -62,6 +62,7 @@
       <nav class="hidden md:flex items-center space-x-6 text-sm font-medium text-slate-600">
         <a href="#parcours" class="hover:text-slate-900 text-slate-900 font-semibold transition-colors">Mes Cours</a>
         <a href="#sandbox" class="hover:text-slate-900 transition-colors">Sandbox de Test</a>
+        <a href="quiz.html" class="hover:text-slate-900 transition-colors font-semibold text-violet-700">Mini-jeu Quiz</a>
         <a href="#certifications" class="hover:text-slate-900 transition-colors">Certifications</a>
         <a href="#recruteurs" class="hover:text-slate-900 transition-colors">Matchs Entreprises</a>
       </nav>
@@ -335,6 +336,19 @@
           <div id="gamifStatus" class="hidden mt-3 text-[11px] text-red-600"></div>
         </div>
 
+        <!-- Quiz & certification (gamification-service) -->
+        <div class="card-clean p-5" id="quizCard">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2 mb-1">
+            <i data-lucide="brain" class="w-4 h-4 text-violet-600"></i>
+            <span>Quiz & certification</span>
+          </h3>
+          <p class="text-[11px] text-slate-500 mb-3">Certificat = cours terminé + 80 % de moyenne aux quiz.</p>
+          <div id="quizProgress" class="space-y-3">
+            <div class="text-xs text-slate-400">Chargement…</div>
+          </div>
+          <a href="quiz.html" class="mt-4 block text-center px-4 py-2 rounded-lg bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700">Jouer aux quiz</a>
+        </div>
+
         <!-- Certificats (gamification-service) -->
         <div class="card-clean p-5" id="myCertificates">
           <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2 mb-3">
@@ -430,6 +444,29 @@
 
     const fmtDate = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
+    // Progression vers le certificat, cours par cours (nécessite le jeton de connexion)
+    async function renderQuizProgress() {
+      const box = document.getElementById('quizProgress');
+      const headers = { Authorization: 'Bearer ' + localStorage.getItem('skillquest_token') };
+      const res = await fetch(GAMIFICATION_API + '/api/quizzes', { headers });
+      if (!res.ok) { box.innerHTML = '<div class="text-xs text-slate-400">Reconnectez-vous pour voir vos quiz.</div>'; return; }
+      const quizzes = await res.json();
+      if (quizzes.length === 0) { box.innerHTML = '<div class="text-xs text-slate-400">Aucun quiz disponible pour le moment.</div>'; return; }
+      const courseIds = [...new Set(quizzes.map(q => q.courseId))];
+      const rows = await Promise.all(courseIds.map(c =>
+        fetch(GAMIFICATION_API + '/api/quizzes/progress/' + encodeURIComponent(c), { headers }).then(r => r.ok ? r.json() : null)));
+      box.innerHTML = rows.filter(Boolean).map(p => {
+        const avg = p.averageBestScore == null ? 0 : p.averageBestScore;
+        const ok = avg >= p.requiredAverage;
+        return '<div>' +
+          '<div class="flex items-center justify-between text-xs"><span class="font-semibold text-slate-800">Cours ' + esc(p.courseId) + '</span>' +
+          '<span class="font-mono ' + (ok ? 'text-emerald-600 font-bold' : 'text-slate-500') + '">' + avg + ' % / ' + p.requiredAverage + ' %</span></div>' +
+          '<div class="h-1.5 rounded-full bg-slate-100 mt-1 overflow-hidden"><div class="h-full ' + (ok ? 'bg-emerald-500' : 'bg-violet-500') + '" style="width:' + Math.min(100, avg) + '%"></div></div>' +
+          '<div class="text-[10px] text-slate-500 mt-1">' + (p.courseCompleted ? '✅ cours terminé' : '⏳ cours à terminer') +
+          ' • ' + (p.certificateIssued ? '🎓 certificat obtenu' : 'certificat non obtenu') + '</div></div>';
+      }).join('');
+    }
+
     async function loadGamification() {
       let me;
       try { me = JSON.parse(localStorage.getItem('skillquest_user')); } catch (e) { return; }
@@ -492,6 +529,8 @@
             '<span class="flex-1 mx-3 text-slate-800">' + (mineRow ? 'Vous' : 'Étudiant ' + esc(e.userId.slice(0, 8))) + '</span>' +
             '<span class="font-mono text-slate-600">' + e.totalXP + ' XP • Niv. ' + e.currentLevel + '</span></li>';
         }).join('') || '<li class="text-xs text-slate-400">Aucun joueur pour le moment.</li>';
+        try { await renderQuizProgress(); }
+        catch (e) { document.getElementById('quizProgress').innerHTML = '<div class="text-xs text-slate-400">Quiz indisponibles.</div>'; }
       } catch (err) {
         console.error('gamification-service indisponible', err);
         const status = document.getElementById('gamifStatus');

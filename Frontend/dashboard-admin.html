@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Dashboard Administrateur — SkillQuest</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { sans: ['"Inter"', 'sans-serif'], mono: ['"JetBrains Mono"', 'monospace'] } } }
+    }
+  </script>
+
+  <style>
+    body { background-color: #f8fafc; color: #0f172a; }
+    .card-clean { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; }
+    .tab-btn { padding: .55rem 1rem; font-size: .8rem; font-weight: 600; border-radius: .6rem; color: #475569; }
+    .tab-btn.active { background: #0f172a; color: #fff; }
+    table.grid-table { width: 100%; font-size: .78rem; }
+    table.grid-table th { text-align: left; font-weight: 600; color: #64748b; padding: .6rem .75rem; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+    table.grid-table td { padding: .6rem .75rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .btn { padding: .4rem .8rem; border-radius: .5rem; font-size: .72rem; font-weight: 600; border: 1px solid #e2e8f0; background: #fff; }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .btn-primary:hover { background: #1e293b; }
+    .btn-danger { color: #b91c1c; border-color: #fecaca; }
+    .btn-danger:hover { background: #fef2f2; }
+    .field { width: 100%; border: 1px solid #e2e8f0; border-radius: .5rem; padding: .5rem .7rem; font-size: .8rem; background: #fff; }
+    .field:focus { outline: none; border-color: #64748b; }
+    .label { display: block; font-size: .7rem; font-weight: 600; color: #475569; margin-bottom: .25rem; }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <a href="index.html" class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shadow-sm"><i data-lucide="terminal" class="w-4 h-4"></i></div>
+          <span class="text-base font-bold">SkillQuest</span>
+        </a>
+        <span class="text-slate-300">/</span>
+        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 font-mono">ADMINISTRATION</span>
+      </div>
+      <div class="flex items-center space-x-3 text-sm">
+        <span id="adminName" class="font-medium text-slate-700"></span>
+        <button onclick="logout()" class="btn">Déconnexion</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6">
+    <div id="forbidden" class="hidden card-clean p-8 text-center">
+      <div class="text-4xl mb-2">🔒</div>
+      <div class="font-bold">Accès réservé aux administrateurs</div>
+      <div class="text-sm text-slate-500 mt-1">Connectez-vous avec un compte <span class="font-mono">ROLE_ADMIN</span>.</div>
+      <a href="index.html" class="inline-block mt-4 btn btn-primary">Retour à l'accueil</a>
+    </div>
+
+    <div id="app" class="hidden">
+      <div class="flex flex-wrap gap-2 mb-5">
+        <button class="tab-btn active" data-tab="quizzes" onclick="showTab('quizzes')">Quiz & questions</button>
+        <button class="tab-btn" data-tab="badges" onclick="showTab('badges')">Badges</button>
+        <button class="tab-btn" data-tab="certificates" onclick="showTab('certificates')">Certificats</button>
+        <button class="tab-btn" data-tab="players" onclick="showTab('players')">Joueurs & XP</button>
+      </div>
+
+      <section id="tab-quizzes" class="tab">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold">Quiz</h2>
+          <button class="btn btn-primary" onclick="openQuizEditor()">+ Nouveau quiz</button>
+        </div>
+        <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
+          <th>Cours</th><th>Titre</th><th>Questions</th><th>XP max</th><th></th></tr></thead><tbody id="quizRows"></tbody></table></div>
+      </section>
+
+      <section id="tab-badges" class="tab hidden">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold">Badges</h2>
+          <button class="btn btn-primary" onclick="openBadgeEditor()">+ Nouveau badge</button>
+        </div>
+        <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
+          <th>Code</th><th>Titre</th><th>Description</th><th>Seuil d'XP</th><th></th></tr></thead><tbody id="badgeRows"></tbody></table></div>
+      </section>
+
+      <section id="tab-certificates" class="tab hidden">
+        <h2 class="font-bold mb-3">Certificats délivrés</h2>
+        <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
+          <th>Étudiant</th><th>Cours</th><th>Délivré le</th><th>Statut</th><th></th></tr></thead><tbody id="certRows"></tbody></table></div>
+      </section>
+
+      <section id="tab-players" class="tab hidden">
+        <h2 class="font-bold mb-3">Joueurs, XP et niveaux</h2>
+        <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
+          <th>Rang</th><th>Joueur</th><th>XP</th><th>Niveau</th><th>Badges</th><th></th></tr></thead><tbody id="playerRows"></tbody></table></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Fenêtre modale générique -->
+  <div id="modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-start justify-center overflow-y-auto p-4">
+    <div class="bg-white rounded-2xl w-full max-w-2xl my-8 shadow-2xl">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+        <h3 id="modalTitle" class="font-bold"></h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+      <div id="modalBody" class="px-6 py-5"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-[60] px-4 py-2.5 rounded-lg text-sm font-medium shadow-lg"></div>
+
+  <script>
+    // URLs des services (modifiables en dev via localStorage)
+    const GAMIFICATION_API = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8084';
+    const AUTH_API = localStorage.getItem('skillquest_auth_api') || 'http://localhost:8081';
+    const token = localStorage.getItem('skillquest_token');
+    let me = null;
+    try { me = JSON.parse(localStorage.getItem('skillquest_user')); } catch (e) { /* session invalide */ }
+
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+
+    function logout() {
+      ['skillquest_token', 'skillquest_refresh', 'skillquest_user'].forEach(k => localStorage.removeItem(k));
+      window.location.href = 'index.html';
+    }
+
+    function toast(message, ok = true) {
+      const t = $('toast');
+      t.textContent = message;
+      t.className = 'fixed bottom-5 right-5 z-[60] px-4 py-2.5 rounded-lg text-sm font-medium shadow-lg ' + (ok ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white');
+      setTimeout(() => t.classList.add('hidden'), 3500);
+    }
+
+    async function api(path, options = {}) {
+      const headers = { 'Authorization': 'Bearer ' + token };
+      if (options.body) headers['Content-Type'] = 'application/json';
+      let res;
+      try { res = await fetch(GAMIFICATION_API + path, { ...options, headers }); }
+      catch (e) { throw new Error('Service de gamification indisponible (' + GAMIFICATION_API + ')'); }
+      if (res.status === 401) throw new Error('Session expirée : reconnectez-vous.');
+      if (res.status === 403) throw new Error('Action réservée aux administrateurs.');
+      if (!res.ok) {
+        let detail = ''; try { const body = await res.json(); detail = body.detail || (body.errors && JSON.stringify(body.errors)) || ''; } catch (e) { /* pas de corps */ }
+        throw new Error(detail || 'Erreur ' + res.status);
+      }
+      return res.status === 204 ? null : res.json();
+    }
+
+    // ---------------------------------------------------------------- garde d'accès
+    const isAdmin = me && Array.isArray(me.roles) && me.roles.includes('ROLE_ADMIN');
+    if (!token || !isAdmin) {
+      $('forbidden').classList.remove('hidden');
+    } else {
+      $('app').classList.remove('hidden');
+      $('adminName').textContent = me.fullName || me.email;
+    }
+
+    // ---------------------------------------------------------------- onglets
+    let currentTab = 'quizzes';
+    function showTab(name) {
+      currentTab = name;
+      document.querySelectorAll('.tab').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + name));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      ({ quizzes: loadQuizzes, badges: loadBadges, certificates: loadCertificates, players: loadPlayers })[name]();
+    }
+
+    function openModal(title, html) { $('modalTitle').textContent = title; $('modalBody').innerHTML = html; $('modal').classList.remove('hidden'); }
+    function closeModal() { $('modal').classList.add('hidden'); $('modalBody').innerHTML = ''; }
+
+    async function guarded(action) {
+      try { await action(); } catch (err) { toast(err.message, false); }
+    }
+
+    // ================================================================ QUIZ
+    let quizCache = [];
+    async function loadQuizzes() {
+      await guarded(async () => {
+        quizCache = await api('/api/admin/quizzes');
+        $('quizRows').innerHTML = quizCache.length === 0
+          ? '<tr><td colspan="5" class="text-slate-400">Aucun quiz : cliquez sur « Nouveau quiz ».</td></tr>'
+          : quizCache.map(q => '<tr><td class="font-mono">' + esc(q.courseId) + '</td><td class="font-semibold">' + esc(q.title) + '</td>' +
+              '<td>' + q.questions.length + '</td><td>' + q.xpReward + '</td>' +
+              '<td class="text-right whitespace-nowrap"><button class="btn" onclick="openQuizEditor(\'' + q.id + '\')">Modifier</button> ' +
+              '<button class="btn btn-danger" onclick="deleteQuiz(\'' + q.id + '\')">Supprimer</button></td></tr>').join('');
+      });
+    }
+
+    let editor = null; // { id, courseId, title, description, xpReward, questions: [{ text, options: [{ text, correct }] }] }
+
+    function blankQuestion() { return { text: '', options: [{ text: '', correct: true }, { text: '', correct: false }] }; }
+
+    function openQuizEditor(id) {
+      if (id) {
+        const q = quizCache.find(x => x.id === id);
+        editor = { id: q.id, courseId: q.courseId, title: q.title, description: q.description || '', xpReward: q.xpReward,
+          questions: q.questions.map(qu => ({ text: qu.text, options: qu.options.map(o => ({ text: o.text, correct: o.correct })) })) };
+      } else {
+        editor = { id: null, courseId: '', title: '', description: '', xpReward: 20, questions: [blankQuestion()] };
+      }
+      renderEditor();
+      $('modal').classList.remove('hidden');
+    }
+
+    function renderEditor() {
+      $('modalTitle').textContent = editor.id ? 'Modifier le quiz' : 'Nouveau quiz';
+      $('modalBody').innerHTML =
+        '<div class="grid grid-cols-2 gap-3">' +
+        '<div><label class="label">Identifiant du cours</label><input class="field" value="' + esc(editor.courseId) + '" oninput="editor.courseId=this.value" placeholder="ex. 1"></div>' +
+        '<div><label class="label">XP maximale (0-1000)</label><input type="number" min="0" max="1000" class="field" value="' + editor.xpReward + '" oninput="editor.xpReward=+this.value"></div>' +
+        '<div class="col-span-2"><label class="label">Titre</label><input class="field" value="' + esc(editor.title) + '" oninput="editor.title=this.value"></div>' +
+        '<div class="col-span-2"><label class="label">Description</label><input class="field" value="' + esc(editor.description) + '" oninput="editor.description=this.value"></div></div>' +
+        '<div class="mt-5 space-y-4">' + editor.questions.map((q, qi) =>
+          '<div class="border border-slate-200 rounded-xl p-4">' +
+          '<div class="flex items-center justify-between mb-2"><span class="text-xs font-bold">Question ' + (qi + 1) + '</span>' +
+          (editor.questions.length > 1 ? '<button class="btn btn-danger" onclick="removeQuestion(' + qi + ')">Retirer</button>' : '') + '</div>' +
+          '<input class="field mb-2" value="' + esc(q.text) + '" oninput="editor.questions[' + qi + '].text=this.value" placeholder="Intitulé de la question">' +
+          q.options.map((o, oi) =>
+            '<div class="flex items-center gap-2 mb-1.5">' +
+            '<input type="radio" name="correct-' + qi + '" ' + (o.correct ? 'checked' : '') + ' onchange="setCorrect(' + qi + ',' + oi + ')" title="Bonne réponse">' +
+            '<input class="field" value="' + esc(o.text) + '" oninput="editor.questions[' + qi + '].options[' + oi + '].text=this.value" placeholder="Réponse ' + (oi + 1) + '">' +
+            (q.options.length > 2 ? '<button class="btn btn-danger" onclick="removeOption(' + qi + ',' + oi + ')">&times;</button>' : '') + '</div>').join('') +
+          (q.options.length < 6 ? '<button class="btn mt-1" onclick="addOption(' + qi + ')">+ Réponse</button>' : '') +
+          '<div class="text-[10px] text-slate-400 mt-1">Le bouton radio désigne la bonne réponse (une seule par question).</div></div>').join('') + '</div>' +
+        '<div class="flex justify-between mt-5"><button class="btn" onclick="addQuestion()">+ Question</button>' +
+        '<div class="flex gap-2"><button class="btn" onclick="closeModal()">Annuler</button><button class="btn btn-primary" onclick="saveQuiz()">Enregistrer</button></div></div>';
+    }
+    function addQuestion() { editor.questions.push(blankQuestion()); renderEditor(); }
+    function removeQuestion(qi) { editor.questions.splice(qi, 1); renderEditor(); }
+    function addOption(qi) { editor.questions[qi].options.push({ text: '', correct: false }); renderEditor(); }
+    function removeOption(qi, oi) {
+      const opts = editor.questions[qi].options;
+      const wasCorrect = opts[oi].correct;
+      opts.splice(oi, 1);
+      if (wasCorrect) opts[0].correct = true;
+      renderEditor();
+    }
+    function setCorrect(qi, oi) { editor.questions[qi].options.forEach((o, i) => o.correct = i === oi); }
+
+    async function saveQuiz() {
+      await guarded(async () => {
+        const body = { courseId: editor.courseId.trim(), title: editor.title.trim(), description: editor.description.trim(),
+          xpReward: editor.xpReward, questions: editor.questions.map(q => ({ text: q.text.trim(), options: q.options.map(o => ({ text: o.text.trim(), correct: o.correct })) })) };
+        await api(editor.id ? '/api/admin/quizzes/' + editor.id : '/api/admin/quizzes', { method: editor.id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+        closeModal(); toast('Quiz enregistré'); loadQuizzes();
+      });
+    }
+    async function deleteQuiz(id) {
+      if (!confirm('Supprimer ce quiz et toutes les tentatives des étudiants ?')) return;
+      await guarded(async () => { await api('/api/admin/quizzes/' + id, { method: 'DELETE' }); toast('Quiz supprimé'); loadQuizzes(); });
+    }
+
+    // ================================================================ BADGES
+    let badgeCache = [];
+    async function loadBadges() {
+      await guarded(async () => {
+        const res = await fetch(GAMIFICATION_API + '/api/gamification/badges');
+        badgeCache = await res.json();
+        $('badgeRows').innerHTML = badgeCache.map(b => {
+          const system = b.codeName === 'COURSE_GRADUATE';
+          return '<tr><td class="font-mono">' + esc(b.codeName) + (system ? ' <span class="text-[10px] text-slate-400">(système)</span>' : '') + '</td>' +
+            '<td class="font-semibold">' + esc(b.title) + '</td><td class="text-slate-500">' + esc(b.description) + '</td>' +
+            '<td>' + (b.requiredXP == null ? 'sur événement' : b.requiredXP + ' XP') + '</td>' +
+            '<td class="text-right whitespace-nowrap"><button class="btn" onclick="openBadgeEditor(' + b.id + ')">Modifier</button> ' +
+            (system ? '' : '<button class="btn btn-danger" onclick="deleteBadge(' + b.id + ')">Supprimer</button>') + '</td></tr>';
+        }).join('');
+      });
+    }
+
+    let badgeEditId = null;
+    function openBadgeEditor(id) {
+      const b = id ? badgeCache.find(x => x.id === id) : { codeName: '', title: '', description: '', iconUrl: '', requiredXP: 100 };
+      badgeEditId = id || null;
+      const system = b.codeName === 'COURSE_GRADUATE';
+      openModal(id ? 'Modifier le badge' : 'Nouveau badge',
+        '<div class="grid grid-cols-2 gap-3">' +
+        '<div><label class="label">Code (A-Z, 0-9, _)</label><input id="bCode" class="field font-mono" ' + (system ? 'disabled' : '') + ' value="' + esc(b.codeName) + '" placeholder="QUIZ_MASTER"></div>' +
+        '<div><label class="label">Seuil d\'XP</label><input id="bXp" type="number" min="1" class="field" ' + (system ? 'disabled' : '') + ' value="' + (b.requiredXP ?? '') + '"></div>' +
+        '<div class="col-span-2"><label class="label">Titre</label><input id="bTitle" class="field" value="' + esc(b.title) + '"></div>' +
+        '<div class="col-span-2"><label class="label">Description</label><input id="bDesc" class="field" value="' + esc(b.description) + '"></div>' +
+        '<div class="col-span-2"><label class="label">URL de l\'icône</label><input id="bIcon" class="field" value="' + esc(b.iconUrl || '') + '"></div></div>' +
+        '<div class="flex justify-end gap-2 mt-5"><button class="btn" onclick="closeModal()">Annuler</button><button class="btn btn-primary" onclick="saveBadge()">Enregistrer</button></div>');
+    }
+    async function saveBadge() {
+      await guarded(async () => {
+        const xp = $('bXp').value;
+        const body = { codeName: $('bCode').value.trim(), title: $('bTitle').value.trim(), description: $('bDesc').value.trim(),
+          iconUrl: $('bIcon').value.trim(), requiredXP: xp === '' ? null : +xp };
+        if ($('bCode').disabled) body.codeName = badgeCache.find(x => x.id === badgeEditId).codeName;
+        await api(badgeEditId ? '/api/admin/badges/' + badgeEditId : '/api/admin/badges', { method: badgeEditId ? 'PUT' : 'POST', body: JSON.stringify(body) });
+        closeModal(); toast('Badge enregistré'); loadBadges();
+      });
+    }
+    async function deleteBadge(id) {
+      if (!confirm('Supprimer ce badge ? Il sera aussi retiré aux joueurs qui l\'ont obtenu.')) return;
+      await guarded(async () => { await api('/api/admin/badges/' + id, { method: 'DELETE' }); toast('Badge supprimé'); loadBadges(); });
+    }
+
+    // ================================================================ CERTIFICATS
+    async function loadCertificates() {
+      await guarded(async () => {
+        const certs = await api('/api/admin/certificates');
+        $('certRows').innerHTML = certs.length === 0
+          ? '<tr><td colspan="5" class="text-slate-400">Aucun certificat délivré pour le moment.</td></tr>'
+          : certs.map(c => '<tr><td class="font-semibold">' + esc(c.studentFullName) + '<div class="font-mono text-[10px] text-slate-400">' + esc(c.userId.slice(0, 8)) + '</div></td>' +
+              '<td>' + esc(c.courseTitle) + '<div class="font-mono text-[10px] text-slate-400">cours ' + esc(c.courseId) + '</div></td>' +
+              '<td>' + fmtDate(c.issuedAt) + '</td>' +
+              '<td>' + (c.revokedAt ? '<span class="px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">Révoqué</span>' : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Valide</span>') + '</td>' +
+              '<td class="text-right whitespace-nowrap">' +
+              (c.revokedAt ? '' : '<a class="btn" target="_blank" rel="noopener" href="' + GAMIFICATION_API + '/api/certifications/' + c.id + '/pdf">PDF</a> <button class="btn btn-danger" onclick="revoke(\'' + c.id + '\')">Révoquer</button>') + '</td></tr>').join('');
+      });
+    }
+    async function revoke(id) {
+      if (!confirm('Révoquer ce certificat ? Il ne sera plus valide à la vérification publique.')) return;
+      await guarded(async () => { await api('/api/admin/certificates/' + id + '/revoke', { method: 'POST' }); toast('Certificat révoqué'); loadCertificates(); });
+    }
+
+    // ================================================================ JOUEURS & XP
+    const nameCache = {};
+    async function playerName(userId) {
+      if (nameCache[userId] !== undefined) return nameCache[userId];
+      try {
+        const res = await fetch(AUTH_API + '/api/auth/users/' + userId + '/summary');
+        const u = res.ok ? await res.json() : null;
+        nameCache[userId] = u ? (u.fullName || u.email) : null;
+      } catch (e) { nameCache[userId] = null; }
+      return nameCache[userId];
+    }
+
+    async function loadPlayers() {
+      await guarded(async () => {
+        const players = await api('/api/admin/players?limit=200');
+        const names = await Promise.all(players.map(p => playerName(p.userId)));
+        $('playerRows').innerHTML = players.length === 0
+          ? '<tr><td colspan="6" class="text-slate-400">Aucun joueur pour le moment.</td></tr>'
+          : players.map((p, i) => '<tr><td class="font-mono">#' + p.rank + '</td>' +
+              '<td class="font-semibold">' + esc(names[i] || 'Étudiant') + '<div class="font-mono text-[10px] text-slate-400">' + esc(p.userId) + '</div></td>' +
+              '<td class="font-mono font-bold">' + p.totalXP + '</td><td>Niv. ' + p.currentLevel + '</td><td>' + p.badgeCount + '</td>' +
+              '<td class="text-right"><button class="btn" onclick="openXpDialog(\'' + p.userId + '\', ' + p.totalXP + ')">Ajuster l\'XP</button></td></tr>').join('');
+      });
+    }
+
+    function openXpDialog(userId, current) {
+      openModal('Ajuster l\'XP',
+        '<div class="text-xs text-slate-500 mb-3">XP actuelle : <strong>' + current + '</strong>. Saisissez un nombre positif pour en ajouter, négatif pour en retirer (jamais en dessous de 0).</div>' +
+        '<div class="grid grid-cols-2 gap-3"><div><label class="label">Variation d\'XP</label><input id="xpAmount" type="number" class="field" placeholder="+50 ou -30"></div>' +
+        '<div><label class="label">Motif (facultatif)</label><input id="xpReason" class="field"></div></div>' +
+        '<div class="flex justify-end gap-2 mt-5"><button class="btn" onclick="closeModal()">Annuler</button><button class="btn btn-primary" onclick="adjustXp(\'' + userId + '\')">Appliquer</button></div>');
+    }
+    async function adjustXp(userId) {
+      await guarded(async () => {
+        const amount = parseInt($('xpAmount').value, 10);
+        if (!amount) throw new Error('Saisissez une variation non nulle.');
+        await api('/api/admin/players/' + userId + '/xp', { method: 'POST', body: JSON.stringify({ amount, reason: $('xpReason').value.trim() }) });
+        closeModal(); toast('XP mise à jour'); loadPlayers();
+      });
+    }
+
+    if (isAdmin) { loadQuizzes(); }
+    lucide.createIcons();
+  </script>
+</body>
+</html>

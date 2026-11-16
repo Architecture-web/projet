@@ -956,7 +956,7 @@
 
           const dashboardLink = document.getElementById('dashboardNavLink');
           if (dashboardLink) {
-            dashboardLink.href = (role === 'RECRUITER') ? 'dashboard-recruiter.html' : 'dashboard-student.html';
+            dashboardLink.href = (role === 'RECRUITER') ? 'dashboard-recruiter.html' : (role === 'ADMIN') ? 'dashboard-admin.html' : 'dashboard-student.html';
           }
         } catch(e) {
           localStorage.removeItem('skillquest_user');
@@ -980,7 +980,8 @@
       const destination = data.redirectUrl || '/dashboard/student';
       const role = (data.roles && data.roles[0]) ? data.roles[0] : 'ROLE_STUDENT';
       const isRecruiter = destination.includes('recruiter') || role === 'ROLE_RECRUITER';
-      const targetPage = isRecruiter ? 'dashboard-recruiter.html' : 'dashboard-student.html';
+      const isAdmin = role === 'ROLE_ADMIN' || (data.roles || []).includes('ROLE_ADMIN');
+      const targetPage = isAdmin ? 'dashboard-admin.html' : (isRecruiter ? 'dashboard-recruiter.html' : 'dashboard-student.html');
 
       showToast(`Connexion validée ! Redirection vers votre espace...`);
       console.log(`[Redirection SkillQuest] Navigation vers : ${targetPage}`);

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Mini-jeu Quiz — SkillQuest</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { sans: ['"Inter"', 'sans-serif'], mono: ['"JetBrains Mono"', 'monospace'] } } }
+    }
+  </script>
+
+  <style>
+    body { background-color: #f8fafc; color: #0f172a; }
+    .card-clean { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; transition: all .2s cubic-bezier(.16,1,.3,1); }
+    .card-clean:hover { border-color: #cbd5e1; box-shadow: 0 10px 25px -5px rgba(0,0,0,.05); }
+    .option-btn { width: 100%; text-align: left; padding: .85rem 1rem; border-radius: .85rem; border: 2px solid #e2e8f0; background: #fff;
+                  font-weight: 600; font-size: .9rem; transition: all .15s; }
+    .option-btn:hover { border-color: #94a3b8; transform: translateY(-1px); }
+    .option-btn.selected { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+    .pop { animation: pop .45s cubic-bezier(.16,1,.3,1); }
+    @keyframes pop { 0% { transform: scale(.6); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <a href="index.html" class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shadow-sm"><i data-lucide="terminal" class="w-4 h-4"></i></div>
+          <span class="text-base font-bold">SkillQuest</span>
+        </a>
+        <span class="text-slate-300">/</span>
+        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200 font-mono">MINI-JEU QUIZ</span>
+      </div>
+      <div class="flex items-center space-x-3 text-sm">
+        <div class="flex items-center space-x-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold font-mono">
+          <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-600"></i>
+          <span id="userXpBadge">… XP</span>
+          <span class="text-amber-400">&bull;</span>
+          <span id="userLevelBadge" class="text-[10px] uppercase">Niv. …</span>
+        </div>
+        <a href="dashboard-student.html" class="text-slate-600 hover:text-slate-900 font-medium">Mon dashboard</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-8">
+
+    <div id="errorBox" class="hidden mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700"></div>
+
+    <!-- ÉCRAN 1 : liste des quiz -->
+    <section id="screenList">
+      <h1 class="text-2xl font-extrabold">Mini-jeu Quiz 🎯</h1>
+      <p class="text-sm text-slate-600 mt-1">Répondez aux questions, gagnez de l'XP et débloquez votre <strong>certificat</strong> :
+        il faut terminer le cours <strong>et</strong> atteindre <strong>80 % de moyenne</strong> sur ses quiz.</p>
+
+      <div id="courseProgress" class="mt-5 space-y-2"></div>
+
+      <h2 class="text-sm font-bold text-slate-900 mt-7 mb-3">Quiz disponibles</h2>
+      <div id="quizList" class="grid gap-3"><div class="text-xs text-slate-400">Chargement…</div></div>
+    </section>
+
+    <!-- ÉCRAN 2 : partie en cours -->
+    <section id="screenPlay" class="hidden">
+      <div class="flex items-center justify-between mb-2">
+        <h2 id="playTitle" class="text-lg font-bold"></h2>
+        <span id="playCounter" class="text-xs font-mono font-semibold text-slate-500"></span>
+      </div>
+      <div class="h-2 rounded-full bg-slate-200 overflow-hidden mb-1"><div id="progressBar" class="h-full bg-violet-600 transition-all" style="width:0%"></div></div>
+      <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden mb-5"><div id="timerBar" class="h-full bg-amber-400" style="width:100%"></div></div>
+
+      <div class="card-clean p-6">
+        <div id="questionText" class="text-lg font-bold mb-5"></div>
+        <div id="options" class="space-y-2.5"></div>
+      </div>
+
+      <div class="flex justify-between items-center mt-5">
+        <button onclick="abandon()" class="text-xs text-slate-500 hover:text-slate-800 underline">Abandonner</button>
+        <button id="nextBtn" onclick="next()" class="px-5 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-semibold disabled:opacity-40" disabled>Suivant</button>
+      </div>
+    </section>
+
+    <!-- ÉCRAN 3 : résultat -->
+    <section id="screenResult" class="hidden">
+      <div class="card-clean p-7 text-center">
+        <div id="resultEmoji" class="text-5xl pop"></div>
+        <div id="resultTitle" class="text-2xl font-extrabold mt-2"></div>
+        <div id="resultScore" class="text-5xl font-extrabold font-mono mt-3 pop"></div>
+        <div id="resultDetail" class="text-sm text-slate-500 mt-1"></div>
+        <div id="resultXp" class="inline-flex items-center space-x-1.5 mt-4 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-sm font-bold font-mono"></div>
+      </div>
+
+      <div id="certBox" class="card-clean p-5 mt-4"></div>
+
+      <h3 class="text-sm font-bold mt-6 mb-2">Correction</h3>
+      <div id="review" class="space-y-2"></div>
+
+      <div class="flex flex-wrap gap-3 mt-6">
+        <button id="replayBtn" class="px-5 py-2.5 rounded-lg bg-violet-600 text-white text-sm font-semibold">Rejouer</button>
+        <button onclick="backToList()" class="px-5 py-2.5 rounded-lg bg-white border border-slate-200 text-sm font-semibold">Tous les quiz</button>
+        <a href="dashboard-student.html" class="px-5 py-2.5 rounded-lg bg-white border border-slate-200 text-sm font-semibold">Mon dashboard</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // URL du gamification-service (modifiable en dev : localStorage.setItem('skillquest_gamification_api', 'http://localhost:8094'))
+    const GAMIFICATION_API = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8084';
+    const QUESTION_SECONDS = 30;
+    const token = localStorage.getItem('skillquest_token');
+    let me = null;
+    try { me = JSON.parse(localStorage.getItem('skillquest_user')); } catch (e) { /* session invalide */ }
+    if (!token || !me) { alert('Connectez-vous pour jouer.'); window.location.href = 'index.html'; }
+    const userId = me && (me.userId || me.id);
+
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    async function api(path, options = {}) {
+      const headers = { 'Authorization': 'Bearer ' + token };
+      if (options.body) headers['Content-Type'] = 'application/json';
+      let res;
+      try { res = await fetch(GAMIFICATION_API + path, { ...options, headers }); }
+      catch (e) { throw Object.assign(new Error('Service de gamification indisponible (' + GAMIFICATION_API + ').'), { status: 0 }); }
+      if (res.status === 401) throw Object.assign(new Error('Session expirée : reconnectez-vous.'), { status: 401 });
+      if (!res.ok) {
+        let detail = ''; try { detail = (await res.json()).detail; } catch (e) { /* pas de corps */ }
+        throw Object.assign(new Error(detail || 'Erreur ' + res.status), { status: res.status });
+      }
+      return res.status === 204 ? null : res.json();
+    }
+
+    function showError(err) {
+      const box = $('errorBox');
+      box.textContent = err.message;
+      if (err.status === 401) box.innerHTML = esc(err.message) + ' <a class="underline font-semibold" href="index.html">Se connecter</a>';
+      box.classList.remove('hidden');
+    }
+    function clearError() { $('errorBox').classList.add('hidden'); }
+    function showScreen(name) {
+      ['screenList', 'screenPlay', 'screenResult'].forEach(s => $(s).classList.toggle('hidden', s !== name));
+      window.scrollTo(0, 0);
+    }
+
+    // ---------------------------------------------------------------- en-tête : XP du joueur
+    async function refreshXp() {
+      try {
+        const res = await fetch(GAMIFICATION_API + '/api/gamification/profiles/' + userId);
+        if (!res.ok) return;
+        const p = await res.json();
+        $('userXpBadge').textContent = p.totalXP + ' XP';
+        $('userLevelBadge').textContent = 'Niv. ' + p.currentLevel;
+      } catch (e) { /* l'en-tête reste vide */ }
+    }
+
+    // ---------------------------------------------------------------- liste des quiz
+    let quizzes = [];
+    async function loadList() {
+      clearError();
+      try {
+        quizzes = await api('/api/quizzes');
+        $('quizList').innerHTML = quizzes.length === 0
+          ? '<div class="text-xs text-slate-400">Aucun quiz pour le moment. Revenez bientôt !</div>'
+          : quizzes.map(q => {
+              const best = q.bestScore;
+              const badge = best == null ? '' :
+                '<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full ' + (best >= 80 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600') + '">Meilleur : ' + best + ' %</span>';
+              return '<div class="card-clean p-4 flex items-center justify-between gap-3">' +
+                '<div><div class="font-bold text-sm">' + esc(q.title) + '</div>' +
+                '<div class="text-xs text-slate-500 mt-0.5">' + esc(q.description || '') + '</div>' +
+                '<div class="flex items-center flex-wrap gap-2 mt-2 text-[11px] font-mono text-slate-500">' +
+                '<span class="px-2 py-0.5 rounded bg-slate-100">cours ' + esc(q.courseId) + '</span>' +
+                '<span>' + q.questionCount + ' questions</span><span>• jusqu\'à ' + q.xpReward + ' XP</span>' + badge + '</div></div>' +
+                '<button onclick="startQuiz(\'' + q.id + '\')" class="shrink-0 px-4 py-2 rounded-lg bg-violet-600 text-white text-xs font-semibold">' + (best == null ? 'Jouer' : 'Rejouer') + '</button></div>';
+            }).join('');
+        await loadCourseProgress([...new Set(quizzes.map(q => q.courseId))]);
+      } catch (err) { showError(err); $('quizList').innerHTML = ''; }
+      lucide.createIcons();
+    }
+
+    async function loadCourseProgress(courseIds) {
+      const rows = await Promise.all(courseIds.map(c => api('/api/quizzes/progress/' + encodeURIComponent(c)).catch(() => null)));
+      $('courseProgress').innerHTML = rows.filter(Boolean).map(p => {
+        const avg = p.averageBestScore == null ? 0 : p.averageBestScore;
+        const ok = avg >= p.requiredAverage;
+        return '<div class="card-clean p-4">' +
+          '<div class="flex items-center justify-between text-xs"><span class="font-bold">Cours ' + esc(p.courseId) + ' — progression vers le certificat</span>' +
+          '<span class="font-mono font-bold ' + (ok ? 'text-emerald-600' : 'text-slate-600') + '">' + avg + ' % / ' + p.requiredAverage + ' %</span></div>' +
+          '<div class="h-2 rounded-full bg-slate-100 mt-2 overflow-hidden"><div class="h-full ' + (ok ? 'bg-emerald-500' : 'bg-violet-500') + '" style="width:' + Math.min(100, avg) + '%"></div></div>' +
+          '<div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[11px] text-slate-500">' +
+          '<span>' + (p.courseCompleted ? '✅ Cours terminé' : '⏳ Cours pas encore terminé') + '</span>' +
+          '<span>' + (ok ? '✅ Moyenne des quiz suffisante' : '⏳ Moyenne des quiz insuffisante') + '</span>' +
+          (p.certificateIssued ? '<a class="text-sky-700 underline font-semibold" target="_blank" rel="noopener" href="' + GAMIFICATION_API + '/api/certifications/' + p.certificateId + '/pdf">🎓 Télécharger mon certificat</a>' : '<span>🎓 Certificat : pas encore obtenu</span>') +
+          '</div></div>';
+      }).join('');
+    }
+
+    // ---------------------------------------------------------------- partie
+    let game = null; // { quiz, index, answers: {questionId: optionId}, deadline, timer }
+
+    async function startQuiz(id) {
+      clearError();
+      try {
+        const quiz = await api('/api/quizzes/' + id);
+        game = { quiz, index: 0, answers: {}, deadline: 0, timer: null };
+        $('playTitle').textContent = quiz.title;
+        showScreen('screenPlay');
+        renderQuestion();
+      } catch (err) { showError(err); }
+    }
+
+    function renderQuestion() {
+      const { quiz, index } = game;
+      const question = quiz.questions[index];
+      const total = quiz.questions.length;
+      $('playCounter').textContent = 'Question ' + (index + 1) + ' / ' + total;
+      $('progressBar').style.width = (index / total * 100) + '%';
+      $('questionText').textContent = question.text;
+      $('options').innerHTML = question.options.map((o, i) =>
+        '<button class="option-btn" data-id="' + o.id + '" onclick="choose(this)"><span class="font-mono text-slate-400 mr-2">' + String.fromCharCode(65 + i) + '</span>' + esc(o.text) + '</button>').join('');
+      $('nextBtn').disabled = true;
+      $('nextBtn').textContent = index === total - 1 ? 'Terminer' : 'Suivant';
+      startTimer();
+    }
+
+    function choose(button) {
+      document.querySelectorAll('#options .option-btn').forEach(b => b.classList.remove('selected'));
+      button.classList.add('selected');
+      game.answers[game.quiz.questions[game.index].id] = button.dataset.id;
+      $('nextBtn').disabled = false;
+    }
+
+    function startTimer() {
+      stopTimer();
+      game.deadline = Date.now() + QUESTION_SECONDS * 1000;
+      game.timer = setInterval(() => {
+        const left = game.deadline - Date.now();
+        $('timerBar').style.width = Math.max(0, left / (QUESTION_SECONDS * 1000) * 100) + '%';
+        if (left <= 0) next(); // temps écoulé : question sans réponse
+      }, 100);
+    }
+    function stopTimer() { if (game && game.timer) { clearInterval(game.timer); game.timer = null; } }
+
+    function next() {
+      stopTimer();
+      if (game.index < game.quiz.questions.length - 1) { game.index++; renderQuestion(); } else { finish(); }
+    }
+
+    function abandon() {
+      if (confirm('Abandonner ce quiz ? Cette tentative ne sera pas comptée.')) { stopTimer(); backToList(); }
+    }
+
+    async function finish() {
+      stopTimer();
+      $('nextBtn').disabled = true;
+      const answers = game.quiz.questions.map(q => ({ questionId: q.id, optionId: game.answers[q.id] || null }));
+      try {
+        const result = await api('/api/quizzes/' + game.quiz.id + '/attempts', { method: 'POST', body: JSON.stringify({ answers }) });
+        renderResult(result);
+        refreshXp();
+      } catch (err) { showError(err); showScreen('screenList'); }
+    }
+
+    // ---------------------------------------------------------------- résultat
+    function renderResult(r) {
+      const quiz = game.quiz;
+      $('resultEmoji').textContent = r.passed ? '🏆' : (r.scorePercent >= 50 ? '💪' : '📚');
+      $('resultTitle').textContent = r.passed ? 'Bravo, quiz réussi !' : 'Encore un effort !';
+      $('resultTitle').className = 'text-2xl font-extrabold mt-2 ' + (r.passed ? 'text-emerald-600' : 'text-slate-800');
+      $('resultScore').textContent = r.scorePercent + ' %';
+      $('resultDetail').textContent = r.correctCount + ' bonne(s) réponse(s) sur ' + r.totalQuestions + ' • meilleur score : ' + r.bestScore + ' %';
+      $('resultXp').innerHTML = r.xpGained > 0 ? '⚡ +' + r.xpGained + ' XP gagnés' : '⚡ +0 XP (battez votre meilleur score pour gagner de l\'XP)';
+
+      const c = r.certification;
+      const avg = c.averageBestScore == null ? 0 : c.averageBestScore;
+      let cert = '<div class="text-sm font-bold mb-1">🎓 Certificat du cours ' + esc(c.courseId) + '</div>' +
+        '<div class="text-xs text-slate-600">Moyenne de vos meilleurs scores aux quiz : <strong>' + avg + ' %</strong> (minimum ' + c.requiredAverage + ' %)</div>' +
+        '<div class="h-2 rounded-full bg-slate-100 mt-2 overflow-hidden"><div class="h-full ' + (avg >= c.requiredAverage ? 'bg-emerald-500' : 'bg-violet-500') + '" style="width:' + Math.min(100, avg) + '%"></div></div>';
+      if (c.certificateIssued) {
+        cert += '<a class="inline-block mt-3 text-xs font-semibold text-sky-700 underline" target="_blank" rel="noopener" href="' + GAMIFICATION_API + '/api/certifications/' + c.certificateId + '/pdf">Télécharger mon certificat (PDF)</a>';
+      } else if (!c.courseCompleted) {
+        cert += '<div class="text-xs text-amber-700 mt-2">⏳ Terminez le cours pour recevoir votre certificat (les quiz seuls ne suffisent pas).</div>';
+      } else if (!c.eligible) {
+        cert += '<div class="text-xs text-amber-700 mt-2">⏳ Il manque ' + Math.max(0, c.requiredAverage - avg) + ' point(s) de moyenne : rejouez vos quiz.</div>';
+      } else {
+        cert += '<div class="text-xs text-slate-600 mt-2">Votre certificat est en cours de génération.</div>';
+      }
+      $('certBox').innerHTML = cert;
+
+      $('review').innerHTML = r.review.map((item, i) => {
+        const q = quiz.questions.find(x => x.id === item.questionId);
+        const text = id => { const o = q.options.find(x => x.id === id); return o ? o.text : '—'; };
+        return '<div class="card-clean p-4 border-l-4 ' + (item.correct ? 'border-l-emerald-500' : 'border-l-red-400') + '">' +
+          '<div class="text-xs font-bold">' + (i + 1) + '. ' + esc(q.text) + '</div>' +
+          '<div class="text-xs mt-1 ' + (item.correct ? 'text-emerald-700' : 'text-red-600') + '">Votre réponse : ' + esc(item.selectedOptionId ? text(item.selectedOptionId) : 'aucune') + '</div>' +
+          (item.correct ? '' : '<div class="text-xs text-emerald-700 mt-0.5">Bonne réponse : ' + esc(text(item.correctOptionId)) + '</div>') + '</div>';
+      }).join('');
+
+      $('replayBtn').onclick = () => startQuiz(quiz.id);
+      showScreen('screenResult');
+      lucide.createIcons();
+    }
+
+    function backToList() { game = null; showScreen('screenList'); loadList(); }
+
+    refreshXp();
+    loadList();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
