@@ -66,4 +66,37 @@ public class EmailService {
             );
         }
     }
+
+    /**
+     * Envoie le code OTP à 6 chiffres pour vérifier l'adresse e-mail à l'inscription.
+     */
+    public void sendVerificationEmail(String toEmail, String otpCode) {
+        if (mailUsername == null || mailUsername.isBlank()) {
+            throw new ResponseStatusException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Service SMTP non configuré (MAIL_USERNAME et MAIL_PASSWORD requis dans .env)."
+            );
+        }
+
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(mailUsername);
+        message.setTo(toEmail);
+        message.setSubject("SkillQuest – Vérification de votre adresse e-mail");
+        message.setText(
+            "Bienvenue sur SkillQuest !\n\n"
+            + "Votre code de vérification (valable 15 minutes) : " + otpCode + "\n\n"
+            + "Entrez ce code dans l'application pour activer votre compte."
+        );
+
+        try {
+            mailSender.send(message);
+            log.info("E-mail de vérification envoyé à {}", toEmail);
+        } catch (Exception ex) {
+            log.error("Échec d'envoi SMTP de vérification vers {} : {}", toEmail, ex.getMessage());
+            throw new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY,
+                "Impossible d'envoyer l'e-mail de vérification. Vérifiez la configuration SMTP."
+            );
+        }
+    }
 }

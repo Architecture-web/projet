@@ -15,6 +15,8 @@ public class AuthResponse {
     private String provider;
     private Set<String> roles;
     private String redirectUrl;
+    private Boolean requiresVerification = false;
+    private String message;
 
     public AuthResponse() {}
 
@@ -108,5 +110,21 @@ public class AuthResponse {
 
     public void setRedirectUrl(String redirectUrl) {
         this.redirectUrl = redirectUrl;
+    }
+
+    public Boolean getRequiresVerification() {
+        return requiresVerification;
+    }
+
+    public void setRequiresVerification(Boolean requiresVerification) {
+        this.requiresVerification = requiresVerification;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
+    public void setMessage(String message) {
+        this.message = message;
     }
 }

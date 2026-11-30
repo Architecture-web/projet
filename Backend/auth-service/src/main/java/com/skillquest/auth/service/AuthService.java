@@ -11,6 +11,8 @@ import com.skillquest.auth.repository.RefreshTokenRepository;
 import com.skillquest.auth.repository.RoleRepository;
 import com.skillquest.auth.repository.UserRepository;
 import com.skillquest.auth.security.JwtProvider;
+import com.skillquest.auth.security.LoginAttemptService;
+import com.skillquest.auth.security.TokenBlacklistService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,6 +48,8 @@ public class AuthService {
     private final GamificationClient gamificationClient;
     private final EventBusManager eventBusManager;
     private final EmailService emailService;
+    private final LoginAttemptService loginAttemptService;
+    private final TokenBlacklistService tokenBlacklistService;
     private final long refreshTokenExpirationMs;
 
     public AuthService(
@@ -58,6 +62,8 @@ public class AuthService {
         GamificationClient gamificationClient,
         EventBusManager eventBusManager,
         EmailService emailService,
+        LoginAttemptService loginAttemptService,
+        TokenBlacklistService tokenBlacklistService,
         @Value("${app.jwt.refresh-expiration-ms:604800000}") long refreshTokenExpirationMs
     ) {
         this.userRepository = userRepository;
@@ -69,6 +75,8 @@ public class AuthService {
         this.gamificationClient = gamificationClient;
         this.eventBusManager = eventBusManager;
         this.emailService = emailService;
+        this.loginAttemptService = loginAttemptService;
+        this.tokenBlacklistService = tokenBlacklistService;
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;
     }
 
@@ -91,8 +99,16 @@ public class AuthService {
             .orElseGet(() -> roleRepository.save(new Role(requestedRoleCode, "Rôle " + requestedRoleCode.name())));
         user.addRole(role);
 
+        String otpCode = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        user.setIsActive(false);
+        user.setEmailVerified(false);
+        user.setVerificationCodeHash(hashToken(otpCode));
+        user.setVerificationCodeExpiry(Instant.now().plusSeconds(900)); // 15 minutes
+
         User savedUser = userRepository.save(user);
-        log.info("Utilisateur enregistré avec succès : id={}, email={}", savedUser.getId(), savedUser.getEmail());
+        log.info("Utilisateur enregistré (en attente de vérification e-mail) : id={}, email={}", savedUser.getId(), savedUser.getEmail());
+
+        emailService.sendVerificationEmail(savedUser.getEmail(), otpCode);
 
         // 1. Interaction Synchrone REST (AWD Exigence 1)
         gamificationClient.createPlayerProfile(savedUser.getId());
@@ -106,14 +122,86 @@ public class AuthService {
         );
         eventBusManager.publishUserRegistered(event);
 
-        // 3. Génération des tokens JWT & Redirection par rôle
-        return generateTokensForUser(savedUser);
+        AuthResponse response = new AuthResponse();
+        response.setUserId(savedUser.getId());
+        response.setEmail(savedUser.getEmail());
+        response.setFullName(savedUser.getFullName());
+        response.setProvider(savedUser.getProvider().name());
+        response.setRoles(Set.of(requestedRoleCode.name()));
+        response.setRequiresVerification(true);
+        response.setMessage("Compte créé ! Un code de vérification à 6 chiffres a été envoyé à " + savedUser.getEmail() + ".");
+        return response;
     }
 
     @Transactional
-    public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.getEmail().toLowerCase().trim())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Identifiants invalides"));
+    public AuthResponse verifyEmail(VerifyEmailRequest request) {
+        String email = request.getEmail().toLowerCase().trim();
+        User user = userRepository.findByEmail(email)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable."));
+
+        if (Boolean.TRUE.equals(user.getEmailVerified())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cette adresse e-mail est déjà vérifiée.");
+        }
+
+        if (user.getVerificationCodeHash() == null || user.getVerificationCodeExpiry() == null
+            || Instant.now().isAfter(user.getVerificationCodeExpiry())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ce code a expiré. Veuillez demander un nouveau code.");
+        }
+
+        String incomingHash = hashToken(request.getCode().trim());
+        if (!incomingHash.equals(user.getVerificationCodeHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Code de vérification invalide.");
+        }
+
+        user.setEmailVerified(true);
+        user.setIsActive(true);
+        user.setVerificationCodeHash(null);
+        user.setVerificationCodeExpiry(null);
+        userRepository.save(user);
+
+        log.info("Adresse e-mail vérifiée avec succès pour {}", user.getEmail());
+        return generateTokensForUser(user);
+    }
+
+    @Transactional
+    public Map<String, Object> resendVerification(ForgotPasswordRequest request, String clientIp) {
+        String email = request.getEmail().toLowerCase().trim();
+        loginAttemptService.checkResetRateLimit(email, clientIp);
+
+        Optional<User> userOpt = userRepository.findByEmail(email);
+        if (userOpt.isPresent()) {
+            User user = userOpt.get();
+            if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+                String otpCode = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+                user.setVerificationCodeHash(hashToken(otpCode));
+                user.setVerificationCodeExpiry(Instant.now().plusSeconds(900));
+                userRepository.save(user);
+                emailService.sendVerificationEmail(user.getEmail(), otpCode);
+            }
+        }
+
+        return Map.of(
+            "success", true,
+            "message", "Si ce compte est en attente de vérification, un nouveau code à 6 chiffres a été envoyé."
+        );
+    }
+
+    @Transactional
+    public AuthResponse login(LoginRequest request, String clientIp) {
+        String email = request.getEmail().toLowerCase().trim();
+        loginAttemptService.checkLoginAllowed(email, clientIp);
+
+        Optional<User> userOpt = userRepository.findByEmail(email);
+        if (userOpt.isEmpty()) {
+            loginAttemptService.recordFailedLogin(email, clientIp);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Identifiants invalides");
+        }
+
+        User user = userOpt.get();
+        if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Veuillez vérifier votre adresse e-mail avec le code à 6 chiffres envoyé avant de vous connecter.");
+        }
 
         if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Compte suspendu suite à des signalements d'abus.");
@@ -125,9 +213,11 @@ public class AuthService {
         }
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            loginAttemptService.recordFailedLogin(email, clientIp);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Identifiants invalides");
         }
 
+        loginAttemptService.resetLoginAttempts(email, clientIp);
         return generateTokensForUser(user);
     }
 
@@ -195,8 +285,9 @@ public class AuthService {
      * Mot de passe oublié : Génère un token temporaire de réinitialisation
      */
     @Transactional
-    public Map<String, Object> forgotPassword(ForgotPasswordRequest request) {
+    public Map<String, Object> forgotPassword(ForgotPasswordRequest request, String clientIp) {
         String email = request.getEmail().toLowerCase().trim();
+        loginAttemptService.checkResetRateLimit(email, clientIp);
         Optional<User> userOpt = userRepository.findByEmail(email);
 
         if (userOpt.isEmpty()) {
@@ -269,38 +360,53 @@ public class AuthService {
         }
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public AuthResponse refresh(RefreshTokenRequest request) {
         RefreshToken refreshToken = refreshTokenRepository.findByToken(request.getRefreshToken())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Refresh token invalide"));
 
-        if (refreshToken.isExpired() || Boolean.TRUE.equals(refreshToken.getIsRevoked())) {
-            refreshTokenRepository.delete(refreshToken);
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Refresh token expiré ou révoqué");
+        User user = refreshToken.getUser();
+        if (Boolean.TRUE.equals(refreshToken.getIsRevoked())) {
+            // Détection de réutilisation d'un refresh token déjà tourné/révoqué
+            refreshTokenRepository.revokeAllByUser(user);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Refresh token révoqué — session invalidée par sécurité.");
         }
 
-        User user = refreshToken.getUser();
+        if (refreshToken.isExpired()) {
+            refreshTokenRepository.delete(refreshToken);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Refresh token expiré");
+        }
+
         if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Compte suspendu");
         }
 
-        Set<String> roleCodes = user.getRoles().stream()
-            .map(r -> r.getCode().name())
-            .collect(Collectors.toSet());
+        // Rotation : révoquer l'ancien refresh token et en générer un nouveau
+        refreshToken.setIsRevoked(true);
+        refreshTokenRepository.save(refreshToken);
 
-        String newAccessToken = jwtProvider.generateAccessToken(user.getId(), user.getEmail(), roleCodes);
-        String redirectUrl = determineRedirectUrl(roleCodes);
+        return generateTokensForUser(user);
+    }
 
-        return new AuthResponse(
-            newAccessToken,
-            refreshToken.getToken(),
-            user.getId(),
-            user.getEmail(),
-            user.getFullName(),
-            user.getAvatarUrl(),
-            user.getProvider().name(),
-            roleCodes,
-            redirectUrl
+    @Transactional
+    public Map<String, Object> logout(String refreshTokenValue, String accessToken) {
+        if (refreshTokenValue != null && !refreshTokenValue.isBlank()) {
+            refreshTokenRepository.findByToken(refreshTokenValue).ifPresent(rt -> {
+                rt.setIsRevoked(true);
+                refreshTokenRepository.save(rt);
+            });
+        }
+        if (accessToken != null && !accessToken.isBlank()) {
+            try {
+                Instant expiresAt = jwtProvider.getExpirationFromToken(accessToken);
+                tokenBlacklistService.blacklist(accessToken, expiresAt);
+            } catch (Exception ignored) {
+                // Token déjà expiré ou invalide : rien à blacklister
+            }
+        }
+        return Map.of(
+            "success", true,
+            "message", "Déconnexion réussie. Session et jetons révoqués."
         );
     }
 

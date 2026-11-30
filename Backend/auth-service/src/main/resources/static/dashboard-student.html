@@ -397,7 +397,23 @@
       }
     }
 
-    function logout() {
+    async function logout() {
+      const accessToken = localStorage.getItem('skillquest_token');
+      const refreshToken = localStorage.getItem('skillquest_refresh');
+      if (refreshToken || accessToken) {
+        try {
+          await fetch('http://localhost:8081/api/auth/logout', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {})
+            },
+            body: JSON.stringify({ refreshToken: refreshToken || '' })
+          });
+        } catch (e) {
+          console.warn('Logout API error:', e);
+        }
+      }
       localStorage.removeItem('skillquest_token');
       localStorage.removeItem('skillquest_refresh');
       localStorage.removeItem('skillquest_user');

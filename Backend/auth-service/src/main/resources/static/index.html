@@ -761,6 +761,45 @@
     </form>
   </dialog>
 
+  <!-- RESPONSIVE DIALOG: EMAIL VERIFICATION (6-DIGIT OTP) -->
+  <dialog id="verifyEmailModal" class="bg-white rounded-2xl p-5 sm:p-7 max-w-md w-[92vw] sm:w-full border border-slate-200 shadow-2xl m-auto text-left">
+    <div class="flex items-start justify-between pb-4 border-b border-slate-100">
+      <div>
+        <h2 class="text-base font-bold text-slate-900">Vérifiez votre e-mail</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Saisissez le code à 6 chiffres envoyé à votre boîte mail</p>
+      </div>
+      <button onclick="closeDialog('verifyEmailModal')" class="p-1 text-slate-400 hover:text-slate-600 rounded">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <form onsubmit="handleVerifyEmail(event)" class="mt-4 space-y-3.5">
+      <div>
+        <label for="verifyEmailInput" class="block text-xs font-medium text-slate-700 mb-1">Adresse e-mail</label>
+        <input type="email" id="verifyEmailInput" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+      </div>
+
+      <div>
+        <label for="verifyCodeInput" class="block text-xs font-medium text-slate-700 mb-1">Code à 6 chiffres</label>
+        <input type="text" id="verifyCodeInput" maxlength="6" pattern="[0-9]{6}" required placeholder="123456" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm tracking-widest text-center font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+      </div>
+
+      <div id="verifyError" class="hidden p-2.5 bg-red-50 border border-red-200 text-red-600 text-xs rounded-lg">
+        <span id="verifyErrorText"></span>
+      </div>
+
+      <button type="submit" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs transition-colors shadow-sm">
+        Valider et Activer mon compte
+      </button>
+
+      <div class="text-center pt-1">
+        <button type="button" onclick="handleResendVerification()" class="text-xs font-medium text-blue-600 hover:underline">
+          Renvoyer un nouveau code
+        </button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- RESPONSIVE DIALOG: REAL OAUTH CONSENT / CONFIRMATION POPUP (GOOGLE, GITHUB, MICROSOFT) -->
   <dialog id="oauthConsentModal" class="bg-white rounded-2xl p-5 sm:p-7 max-w-md w-[92vw] sm:w-full border border-slate-200 shadow-2xl m-auto text-left">
     <!-- Header with Provider Brand -->
@@ -1014,6 +1053,16 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || "Erreur lors de la création du compte");
 
+        if (data.requiresVerification) {
+          closeDialog('registerModal');
+          document.getElementById('verifyEmailInput').value = payload.email;
+          document.getElementById('verifyCodeInput').value = '';
+          document.getElementById('verifyError').classList.add('hidden');
+          openDialog('verifyEmailModal');
+          showToast(data.message || "Code de vérification envoyé par e-mail.");
+          return;
+        }
+
         localStorage.setItem('skillquest_token', data.accessToken);
         localStorage.setItem('skillquest_refresh', data.refreshToken);
         localStorage.setItem('skillquest_user', JSON.stringify(data));
@@ -1024,6 +1073,56 @@
       } catch (err) {
         errText.textContent = err.message;
         errBox.classList.remove('hidden');
+      }
+    }
+
+    async function handleVerifyEmail(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('verifyError');
+      const errText = document.getElementById('verifyErrorText');
+      errBox.classList.add('hidden');
+
+      const payload = {
+        email: document.getElementById('verifyEmailInput').value.trim(),
+        code: document.getElementById('verifyCodeInput').value.trim(),
+      };
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/verify-email`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Code de vérification invalide");
+
+        localStorage.setItem('skillquest_token', data.accessToken);
+        localStorage.setItem('skillquest_refresh', data.refreshToken);
+        localStorage.setItem('skillquest_user', JSON.stringify(data));
+
+        closeDialog('verifyEmailModal');
+        updateNavUI();
+        performRedirect(data);
+      } catch (err) {
+        errText.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    async function handleResendVerification() {
+      const email = document.getElementById('verifyEmailInput').value.trim();
+      if (!email) return;
+      try {
+        const res = await fetch(`${API_BASE_URL}/resend-verification`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Impossible de renvoyer le code");
+        showToast(data.message || "Nouveau code envoyé !");
+      } catch (err) {
+        showToast(err.message);
       }
     }
 
@@ -1254,12 +1353,28 @@
       }
     }
 
-    function logout() {
+    async function logout() {
+      const accessToken = localStorage.getItem('skillquest_token');
+      const refreshToken = localStorage.getItem('skillquest_refresh');
+      if (refreshToken || accessToken) {
+        try {
+          await fetch(`${API_BASE_URL}/logout`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {})
+            },
+            body: JSON.stringify({ refreshToken: refreshToken || '' })
+          });
+        } catch (e) {
+          console.warn('Logout API error:', e);
+        }
+      }
       localStorage.removeItem('skillquest_token');
       localStorage.removeItem('skillquest_refresh');
       localStorage.removeItem('skillquest_user');
       updateNavUI();
-      showToast('Session fermée.');
+      showToast('Session fermée et jetons révoqués.');
     }
 
     function runSandboxSimulation() {
