@@ -11,6 +11,8 @@ import java.util.UUID;
 
 import com.skillquest.gamification.dto.ApiDtos.BadgeResponse;
 import com.skillquest.gamification.dto.ApiDtos.ProfileResponse;
+import com.skillquest.gamification.dto.MetierDtos.MetierUpsert;
+import com.skillquest.gamification.dto.MetierDtos.MetierView;
 import com.skillquest.gamification.dto.QuizDtos.AdminCertificateView;
 import com.skillquest.gamification.dto.QuizDtos.AdminPlayerView;
 import com.skillquest.gamification.dto.QuizDtos.AdminQuizView;
@@ -18,6 +20,7 @@ import com.skillquest.gamification.dto.QuizDtos.BadgeUpsert;
 import com.skillquest.gamification.dto.QuizDtos.QuizUpsert;
 import com.skillquest.gamification.dto.QuizDtos.XpAdjustRequest;
 import com.skillquest.gamification.service.AdminService;
+import com.skillquest.gamification.service.MetierService;
 
 import jakarta.validation.Valid;
 
@@ -42,9 +45,35 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminController {
 
     private final AdminService adminService;
+    private final MetierService metierService;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, MetierService metierService) {
         this.adminService = adminService;
+        this.metierService = metierService;
+    }
+
+    // ---- métiers (débutant et avancé)
+
+    @GetMapping("/metiers")
+    public List<MetierView> listMetiers() {
+        return metierService.list(null);
+    }
+
+    @PostMapping("/metiers")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MetierView createMetier(@Valid @RequestBody MetierUpsert request) {
+        return metierService.create(request);
+    }
+
+    @PutMapping("/metiers/{id}")
+    public MetierView updateMetier(@PathVariable UUID id, @Valid @RequestBody MetierUpsert request) {
+        return metierService.update(id, request);
+    }
+
+    @DeleteMapping("/metiers/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteMetier(@PathVariable UUID id) {
+        metierService.delete(id);
     }
 
     // ---- quiz

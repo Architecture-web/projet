@@ -16,7 +16,7 @@ class CertificateHasherTest {
     private static final Instant WHEN = Instant.parse("2026-01-15T10:00:00Z");
 
     private static CertificateHasher hasherWithSecret(String secret) {
-        return new CertificateHasher(new GamificationProperties(null, null,
+        return new CertificateHasher(new GamificationProperties(null, null, null,
                 new GamificationProperties.CertificateSettings(secret, "http://localhost"), null));
     }
 

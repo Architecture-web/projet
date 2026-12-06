@@ -9,6 +9,17 @@ import org.springframework.web.client.RestClient;
 public class HttpClientConfig {
 
     @Bean
+    RestClient authServiceRestClient(GamificationProperties props) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(props.courseService().connectTimeout());
+        factory.setReadTimeout(props.courseService().readTimeout());
+        return RestClient.builder()
+                .baseUrl(props.authService().baseUrl())
+                .requestFactory(factory)
+                .build();
+    }
+
+    @Bean
     RestClient courseServiceRestClient(GamificationProperties props) {
         GamificationProperties.CourseService cfg = props.courseService();
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();

@@ -8,6 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record GamificationProperties(
         Xp xp,
         CourseService courseService,
+        AuthServiceSettings authService,
         CertificateSettings certificate,
         Messaging messaging) {
 
@@ -15,6 +16,10 @@ public record GamificationProperties(
     }
 
     public record CourseService(String baseUrl, Duration connectTimeout, Duration readTimeout) {
+    }
+
+    /** auth-service : source des adresses e-mail pour les rappels de quiz. */
+    public record AuthServiceSettings(String baseUrl) {
     }
 
     public record CertificateSettings(String secret, String verificationBaseUrl) {
@@ -28,6 +33,7 @@ public record GamificationProperties(
             String codeSolutionQueue,
             String codeSolutionRoutingKey,
             String courseCompletedQueue,
-            String courseCompletedRoutingKey) {
+            String courseCompletedRoutingKey,
+            String quizReminderRoutingKey) {
     }
 }

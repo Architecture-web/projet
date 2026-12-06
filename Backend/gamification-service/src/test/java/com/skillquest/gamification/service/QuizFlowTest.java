@@ -35,7 +35,7 @@ class QuizFlowTest extends IntegrationTestBase {
     private AdminQuizView quiz(String courseId, int xpReward) {
         return admin.createQuiz(new QuizUpsert(courseId, "Quiz " + courseId, "desc", xpReward, List.of(
                 new QuestionUpsert("Q1 ?", List.of(new OptionUpsert("A", true), new OptionUpsert("B", false))),
-                new QuestionUpsert("Q2 ?", List.of(new OptionUpsert("A", true), new OptionUpsert("B", false), new OptionUpsert("C", false))))));
+                new QuestionUpsert("Q2 ?", List.of(new OptionUpsert("A", true), new OptionUpsert("B", false), new OptionUpsert("C", false)))), null, null));
     }
 
     /** Reponses : les {@code correctCount} premieres questions sont justes, les autres fausses. */
@@ -101,7 +101,7 @@ class QuizFlowTest extends IntegrationTestBase {
         when(courseClient.fetchCourseTitle("c2")).thenReturn("Cours 2");
         // 5 questions : 4 justes = 80 %
         AdminQuizView q = admin.createQuiz(new QuizUpsert("c2", "Quiz 5Q", null, 10, java.util.stream.IntStream.rangeClosed(1, 5)
-                .mapToObj(i -> new QuestionUpsert("Q" + i, List.of(new OptionUpsert("A", true), new OptionUpsert("B", false)))).toList()));
+                .mapToObj(i -> new QuestionUpsert("Q" + i, List.of(new OptionUpsert("A", true), new OptionUpsert("B", false)))).toList(), null, null));
         certificateService.onCourseCompleted(user, "c2", "Ada");
 
         AttemptResult result = quizService.submit(user, q.id(), answers(q, 4));

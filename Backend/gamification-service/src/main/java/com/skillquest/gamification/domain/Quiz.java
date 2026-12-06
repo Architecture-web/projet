@@ -3,6 +3,7 @@ package com.skillquest.gamification.domain;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import jakarta.persistence.CascadeType;
@@ -40,6 +41,17 @@ public class Quiz {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
+    /** Fenêtre de passage : tous les étudiants passent le quiz en même temps. Null = toujours ouvert. */
+    @Column(name = "opens_at")
+    private Instant opensAt;
+
+    @Column(name = "closes_at")
+    private Instant closesAt;
+
+    /** Date d'envoi du rappel « il reste un jour » ; null tant que le rappel n'est pas parti. */
+    @Column(name = "reminder_sent_at")
+    private Instant reminderSentAt;
+
     @OneToMany(mappedBy = "quiz", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position ASC")
     private List<QuizQuestion> questions = new ArrayList<>();
@@ -56,6 +68,28 @@ public class Quiz {
         this.title = title;
         this.description = description;
         this.xpReward = xpReward;
+    }
+
+    /** Définit la fenêtre d'ouverture. Changer la date d'ouverture réarme le rappel. */
+    public void schedule(Instant opensAt, Instant closesAt) {
+        if (!Objects.equals(this.opensAt, opensAt)) {
+            this.reminderSentAt = null;
+        }
+        this.opensAt = opensAt;
+        this.closesAt = closesAt;
+    }
+
+    /** Vrai si le quiz peut être joué à l'instant {@code now}. */
+    public boolean isOpenAt(Instant now) {
+        return (opensAt == null || !now.isBefore(opensAt)) && (closesAt == null || now.isBefore(closesAt));
+    }
+
+    public boolean isBeforeOpeningAt(Instant now) {
+        return opensAt != null && now.isBefore(opensAt);
+    }
+
+    public void markReminderSent(Instant when) {
+        this.reminderSentAt = when;
     }
 
     /** Remplace toutes les questions (les anciennes sont supprimées grâce à orphanRemoval). */
@@ -90,6 +124,18 @@ public class Quiz {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getOpensAt() {
+        return opensAt;
+    }
+
+    public Instant getClosesAt() {
+        return closesAt;
+    }
+
+    public Instant getReminderSentAt() {
+        return reminderSentAt;
     }
 
     public List<QuizQuestion> getQuestions() {

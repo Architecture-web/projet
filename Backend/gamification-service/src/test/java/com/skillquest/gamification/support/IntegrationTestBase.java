@@ -3,6 +3,7 @@ package com.skillquest.gamification.support;
 import com.skillquest.gamification.client.CourseClient;
 import com.skillquest.gamification.repository.CertificateRepository;
 import com.skillquest.gamification.repository.CourseCompletionRepository;
+import com.skillquest.gamification.repository.MetierRepository;
 import com.skillquest.gamification.repository.QuizAttemptRepository;
 import com.skillquest.gamification.repository.QuizRepository;
 import com.skillquest.gamification.repository.ProcessedEventRepository;
@@ -41,12 +42,15 @@ public abstract class IntegrationTestBase {
     private QuizRepository quizRepository;
     @Autowired
     private CourseCompletionRepository courseCompletionRepository;
+    @Autowired
+    private MetierRepository metierRepository;
 
     @BeforeEach
     void cleanDatabase() {
         quizAttemptRepository.deleteAll();
         quizRepository.deleteAll();
         courseCompletionRepository.deleteAll();
+        metierRepository.deleteAll();
         userBadgeRepository.deleteAll();
         certificateRepository.deleteAll();
         processedEventRepository.deleteAll();

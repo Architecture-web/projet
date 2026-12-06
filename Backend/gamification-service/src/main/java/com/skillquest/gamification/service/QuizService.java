@@ -1,5 +1,8 @@
 package com.skillquest.gamification.service;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +23,7 @@ import com.skillquest.gamification.dto.QuizDtos.QuizDetail;
 import com.skillquest.gamification.dto.QuizDtos.QuizSummary;
 import com.skillquest.gamification.dto.QuizDtos.ReviewItem;
 import com.skillquest.gamification.exception.BadRequestException;
+import com.skillquest.gamification.exception.ConflictException;
 import com.skillquest.gamification.exception.ResourceNotFoundException;
 import com.skillquest.gamification.repository.QuizAttemptRepository;
 import com.skillquest.gamification.repository.QuizRepository;
@@ -36,6 +40,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Service
 public class QuizService {
+
+    private static final DateTimeFormatter WINDOW_FORMAT =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.of("Africa/Tunis"));
 
     private final QuizRepository quizRepository;
     private final QuizAttemptRepository attemptRepository;
@@ -69,7 +76,8 @@ public class QuizService {
         }
         return quizzes.stream()
                 .map(q -> new QuizSummary(q.getId(), q.getCourseId(), q.getTitle(), q.getDescription(),
-                        q.getXpReward(), q.getQuestions().size(), best.get(q.getId())))
+                        q.getXpReward(), q.getQuestions().size(), best.get(q.getId()), q.getOpensAt(),
+                        q.getClosesAt()))
                 .toList();
     }
 
@@ -77,12 +85,13 @@ public class QuizService {
     @Transactional(readOnly = true)
     public QuizDetail get(UUID quizId) {
         Quiz quiz = requireQuiz(quizId);
+        requireOpen(quiz, Instant.now());
         List<QuestionView> questions = quiz.getQuestions().stream()
                 .map(q -> new QuestionView(q.getId(), q.getText(),
                         q.getOptions().stream().map(o -> new OptionView(o.getId(), o.getText())).toList()))
                 .toList();
         return new QuizDetail(quiz.getId(), quiz.getCourseId(), quiz.getTitle(), quiz.getDescription(),
-                quiz.getXpReward(), questions);
+                quiz.getXpReward(), questions, quiz.getOpensAt(), quiz.getClosesAt());
     }
 
     /** Corrige une tentative, credite l'XP gagnee puis tente de delivrer le certificat du cours. */
@@ -102,6 +111,7 @@ public class QuizService {
 
     private Outcome play(UUID userId, UUID quizId, List<AnswerRequest> answers) {
         Quiz quiz = requireQuiz(quizId);
+        requireOpen(quiz, Instant.now());
         Map<UUID, QuizQuestion> questions = quiz.getQuestions().stream()
                 .collect(Collectors.toMap(QuizQuestion::getId, q -> q));
         Map<UUID, UUID> selectedByQuestion = new HashMap<>();
@@ -137,6 +147,17 @@ public class QuizService {
             gamificationService.addXP(userId, xpGained);
         }
         return new Outcome(quiz.getCourseId(), attempt.getId(), score, correctCount, total, newBest, xpGained, review);
+    }
+
+    /** Tous les étudiants passent le quiz dans la même fenêtre : hors fenêtre, ni questions ni correction. */
+    private static void requireOpen(Quiz quiz, Instant now) {
+        if (quiz.isOpenAt(now)) {
+            return;
+        }
+        if (quiz.isBeforeOpeningAt(now)) {
+            throw new ConflictException("Le quiz ouvrira le " + WINDOW_FORMAT.format(quiz.getOpensAt()));
+        }
+        throw new ConflictException("Le quiz est fermé depuis le " + WINDOW_FORMAT.format(quiz.getClosesAt()));
     }
 
     private Quiz requireQuiz(UUID quizId) {

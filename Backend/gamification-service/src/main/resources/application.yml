@@ -27,6 +27,8 @@ spring:
 gamification:
   xp:
     code-solution-passed: 50
+  auth-service:
+    base-url: ${AUTH_SERVICE_URL:http://localhost:8081}
   course-service:
     base-url: ${COURSE_SERVICE_URL:http://localhost:8082}
     connect-timeout: 2s
@@ -53,6 +55,8 @@ gamification:
     code-solution-routing-key: code.solution.passed
     course-completed-queue: gamification.course-completed.queue
     course-completed-routing-key: course.completed
+    # Rappel « il reste un jour » pour un quiz : consommé par notification-service (e-mail aux étudiants)
+    quiz-reminder-routing-key: quiz.reminder.due
 
 # Seance 5 : decouverte de services. Le service s'enregistre sous le nom GAMIFICATION-SERVICE ;
 # la gateway le joint via lb://gamification-service. Mettre EUREKA_ENABLED=false pour le couper.
