@@ -1,0 +1,30 @@
+server:
+  port: ${PORT:8087}
+
+spring:
+  application:
+    name: notification-service
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+  # E-mails : Mailtrap en démo (identifiants uniquement dans les variables d'environnement, jamais dans le dépôt)
+  mail:
+    host: ${MAIL_HOST:sandbox.smtp.mailtrap.io}
+    port: ${MAIL_PORT:2525}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+
+notification:
+  mail-from: ${MAIL_FROM:no-reply@skillquest.local}
+  messaging:
+    exchange: skillquest.events
+    quiz-reminder-queue: notification.quiz-reminder.queue
+    quiz-reminder-routing-key: quiz.reminder.due
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
