@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Dashboard Étudiant — SkillQuest</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body { background-color: #f8fafc; color: #0f172a; }
+    .card-clean {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .card-clean:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- TOP APP NAVBAR -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 md:py-0 md:h-16 flex flex-wrap items-center justify-between gap-y-2">
+
+      <!-- Logo & Breadcrumb -->
+      <div class="flex items-center space-x-3">
+        <button onclick="history.length > 1 ? history.back() : (location.href='index.html')" title="Retour" aria-label="Retour" class="p-1.5 -ml-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors text-lg leading-none">&larr;</button>
+        <a href="index.html" class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+            <i data-lucide="terminal" class="w-4 h-4"></i>
+          </div>
+          <span class="text-base font-bold text-slate-900">SkillQuest</span>
+        </a>
+        <span class="text-slate-300">/</span>
+        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-mono">
+          ESPACE ÉTUDIANT
+        </span>
+      </div>
+
+      <!-- Quick Nav Links -->
+      <nav class="flex flex-wrap order-last w-full md:order-none md:w-auto items-center gap-x-5 gap-y-1 md:gap-x-6 whitespace-nowrap text-sm font-medium text-slate-600">
+        <a href="#parcours" class="hover:text-slate-900 text-slate-900 font-semibold transition-colors">Mes Cours</a>
+        <a href="#sandbox" class="hover:text-slate-900 transition-colors">Sandbox de Test</a>
+        <details class="relative">
+          <summary class="cursor-pointer list-none hover:text-slate-900 transition-colors font-semibold text-violet-700">Gamification ▾</summary>
+          <div class="absolute left-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-2 z-50 flex flex-col">
+            <a href="quiz.html" class="px-4 py-2 hover:bg-violet-50 text-slate-700">Quiz</a>
+            <a href="#myCertificates" class="px-4 py-2 hover:bg-violet-50 text-slate-700">Certificats</a>
+          </div>
+        </details>
+        <a href="#recruteurs" class="hover:text-slate-900 transition-colors">Matchs Entreprises</a>
+      </nav>
+
+      <!-- User Profile Header -->
+      <div class="flex items-center space-x-3">
+        <!-- XP Pill -->
+        <div class="hidden sm:flex items-center space-x-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold font-mono">
+          <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-600 fill-amber-500"></i>
+          <span id="userXpBadge">… XP</span>
+          <span class="text-amber-400">&bull;</span>
+          <span id="userLevelBadge" class="text-[10px] uppercase text-amber-700">Niv. …</span>
+        </div>
+
+        <!-- User info -->
+        <div class="flex items-center space-x-2.5 py-1 px-3 rounded-full bg-slate-100 border border-slate-200">
+          <img id="studentAvatar" src="https://api.dicebear.com/7.x/bottts/svg?seed=student" alt="Avatar" class="w-6 h-6 rounded-full bg-white object-cover">
+          <span id="studentName" class="text-xs font-semibold text-slate-900 max-w-[120px] truncate">Étudiant</span>
+        </div>
+
+        <!-- Logout -->
+        <button onclick="logout()" title="Se déconnecter" class="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- MAIN DASHBOARD CONTENT -->
+  <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 py-8 w-full space-y-8">
+
+    <!-- WELCOME BANNER -->
+    <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
+      <div class="relative z-10 max-w-xl">
+        <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 text-slate-200 text-xs font-mono mb-3 backdrop-blur-sm border border-white/10">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Session Authentifiée via JWT &bull; Rôle STUDENT</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          Bienvenue, <span id="welcomeName" class="text-blue-400">Étudiant</span> 👋
+        </h1>
+        <p class="text-slate-300 text-sm mt-2 leading-relaxed">
+          Poursuivez vos exercices d'algorithmique et préparez vos certifications techniques visibles par les entreprises partenaires de SkillQuest.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 relative z-10">
+        <a href="index.html#sandbox" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition-all shadow-sm flex items-center space-x-2">
+          <i data-lucide="play" class="w-4 h-4"></i>
+          <span>Ouvrir la Sandbox Docker</span>
+        </a>
+        <a href="index.html" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-lg text-xs font-semibold transition-all flex items-center space-x-2">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          <span>Retour à l'accueil</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- METRICS GRID -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="card-clean p-5">
+        <div class="flex items-center justify-between text-slate-500 mb-2">
+          <span class="text-xs font-medium">Défis Validés</span>
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+        </div>
+        <div class="text-2xl font-extrabold text-slate-900 font-mono">18 / 24</div>
+        <div class="text-[11px] text-emerald-600 font-medium mt-1">+3 cette semaine</div>
+      </div>
+
+      <div class="card-clean p-5">
+        <div class="flex items-center justify-between text-slate-500 mb-2">
+          <span class="text-xs font-medium">Points d'Expérience</span>
+          <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
+        </div>
+        <div class="text-2xl font-extrabold text-slate-900 font-mono" id="metricXp">… XP</div>
+        <div class="text-[11px] text-slate-500 font-medium mt-1" id="metricRank">Chargement du classement…</div>
+      </div>
+
+      <div class="card-clean p-5">
+        <div class="flex items-center justify-between text-slate-500 mb-2">
+          <span class="text-xs font-medium">Temps Sandbox</span>
+          <i data-lucide="clock" class="w-4 h-4 text-blue-600"></i>
+        </div>
+        <div class="text-2xl font-extrabold text-slate-900 font-mono">14.2 hrs</div>
+        <div class="text-[11px] text-slate-500 font-medium mt-1">Docker conteneurisé</div>
+      </div>
+
+      <div class="card-clean p-5">
+        <div class="flex items-center justify-between text-slate-500 mb-2">
+          <span class="text-xs font-medium">Vues Recruteurs</span>
+          <i data-lucide="briefcase" class="w-4 h-4 text-purple-600"></i>
+        </div>
+        <div class="text-2xl font-extrabold text-slate-900 font-mono">7 entreprises</div>
+        <div class="text-[11px] text-purple-600 font-medium mt-1">Profil technique certifié</div>
+      </div>
+    </div>
+
+    <!-- MAIN TWO COLUMNS: COURSES & SANDBOX EVALUATIONS -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      
+      <!-- Left 2 Cols: Parcours en Cours -->
+      <div class="lg:col-span-2 space-y-6" id="parcours">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <i data-lucide="book-open" class="w-5 h-5 text-slate-700"></i>
+            <span>Mes Parcours d'Apprentissage</span>
+          </h2>
+          <span class="text-xs font-medium text-slate-500">3 parcours actifs</span>
+        </div>
+
+        <!-- Course 1 -->
+        <div class="card-clean p-5 space-y-4">
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex items-start space-x-3.5">
+              <div class="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center font-bold font-mono text-sm flex-shrink-0">
+                Py
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Structures de Données &amp; Algorithmes en Python</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Complexité Big-O, Arbres Binaires, Graphes &amp; Dictionnaires</p>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full font-mono">
+              75% Complété
+            </span>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="space-y-1.5">
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+              <div class="bg-blue-600 h-2 rounded-full" style="width: 75%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono">
+              <span>9 / 12 modules validés</span>
+              <span>Prochain : Arbres AVL &amp; Équilibrage</span>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+            <span class="text-xs text-slate-500">Dernière activité il y a 2 heures</span>
+            <button onclick="alert('Lancement de la leçon dans la sandbox...')" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors flex items-center space-x-1.5">
+              <span>Continuer</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Course 2 -->
+        <div class="card-clean p-5 space-y-4">
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex items-start space-x-3.5">
+              <div class="w-10 h-10 rounded-xl bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center font-bold font-mono text-sm flex-shrink-0">
+                Java
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Microservices Distribués avec Spring Boot 3 &amp; RabbitMQ</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Architecture Web Distribuée, Événements Asynchrones &amp; Sécurité JWT</p>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 rounded-full font-mono">
+              50% Complété
+            </span>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+              <div class="bg-orange-500 h-2 rounded-full" style="width: 50%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono">
+              <span>5 / 10 modules validés</span>
+              <span>Prochain : Consommateur RabbitMQ</span>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+            <span class="text-xs text-slate-500">Dernière activité hier</span>
+            <button onclick="alert('Lancement du TP Spring Boot...')" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors flex items-center space-x-1.5">
+              <span>Continuer</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Course 3 -->
+        <div class="card-clean p-5 space-y-4">
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex items-start space-x-3.5">
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center font-bold font-mono text-sm flex-shrink-0">
+                SQL
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">PostgreSQL Avancé &amp; Requêtes Complexes</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Indexes, Fenêtrage (Window Functions), Transactions ACID</p>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 rounded-full font-mono">
+              30% Complété
+            </span>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+              <div class="bg-emerald-600 h-2 rounded-full" style="width: 30%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono">
+              <span>3 / 10 modules validés</span>
+              <span>Prochain : Index B-Tree &amp; GIN</span>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+            <span class="text-xs text-slate-500">Inscrit cette semaine</span>
+            <button onclick="alert('Lancement du TP PostgreSQL...')" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors flex items-center space-x-1.5">
+              <span>Continuer</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right 1 Col: Sandbox Activity & Badges -->
+      <div class="space-y-6">
+        
+        <!-- Recruiter Visits Card -->
+        <div class="card-clean p-5" id="recruteurs">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2">
+              <i data-lucide="building-2" class="w-4 h-4 text-purple-600"></i>
+              <span>Entreprises Intéressées</span>
+            </h3>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
+              Actif
+            </span>
+          </div>
+          <div class="mt-4 space-y-3">
+            <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+              <div class="flex items-center space-x-2.5">
+                <div class="w-7 h-7 rounded bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">TN</div>
+                <div>
+                  <div class="text-xs font-bold text-slate-900">TechNova SAS</div>
+                  <div class="text-[10px] text-slate-500">A consulté vos tests Java</div>
+                </div>
+              </div>
+              <span class="text-[10px] text-slate-400 font-mono">Hier</span>
+            </div>
+
+            <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+              <div class="flex items-center space-x-2.5">
+                <div class="w-7 h-7 rounded bg-emerald-600 text-white font-bold text-xs flex items-center justify-center">CD</div>
+                <div>
+                  <div class="text-xs font-bold text-slate-900">CloudDistri</div>
+                  <div class="text-[10px] text-slate-500">Score Algorithmique : 96/100</div>
+                </div>
+              </div>
+              <span class="text-[10px] text-slate-400 font-mono">3j</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Badges Gamification -->
+        <div class="card-clean p-5" id="certifications">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2 mb-3">
+            <i data-lucide="award" class="w-4 h-4 text-amber-500"></i>
+            <span>Mes Badges Obtenus</span>
+          </h3>
+          <div id="badgesGrid" class="grid grid-cols-2 gap-2.5">
+            <div class="col-span-2 text-xs text-slate-400">Chargement des badges…</div>
+          </div>
+          <div id="gamifStatus" class="hidden mt-3 text-[11px] text-red-600"></div>
+        </div>
+
+        <!-- Quiz & certification (gamification-service) -->
+        <div class="card-clean p-5" id="quizCard">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2 mb-1">
+            <i data-lucide="brain" class="w-4 h-4 text-violet-600"></i>
+            <span>Quiz & certification</span>
+          </h3>
+          <p class="text-[11px] text-slate-500 mb-3">Certificat = cours terminé + 80 % de moyenne aux quiz.</p>
+          <div id="quizProgress" class="space-y-3">
+            <div class="text-xs text-slate-400">Chargement…</div>
+          </div>
+          <a href="quiz.html" class="mt-4 block text-center px-4 py-2 rounded-lg bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700">Jouer aux quiz</a>
+        </div>
+
+        <!-- Certificats (gamification-service) -->
+        <div class="card-clean p-5" id="myCertificates">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2 mb-3">
+            <i data-lucide="file-badge" class="w-4 h-4 text-emerald-600"></i>
+            <span>Mes Certificats</span>
+          </h3>
+          <div id="certList" class="space-y-2">
+            <div class="text-xs text-slate-400">Chargement…</div>
+          </div>
+        </div>
+
+        <!-- Classement (gamification-service) -->
+        <div class="card-clean p-5" id="leaderboard">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2 mb-3">
+            <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i>
+            <span>Classement des meilleurs codeurs</span>
+          </h3>
+          <ol id="leaderboardList" class="space-y-1.5">
+            <li class="text-xs text-slate-400">Chargement…</li>
+          </ol>
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    // Capture des paramètres OAuth si redirection directe depuis le backend
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('token') && urlParams.get('user')) {
+      localStorage.setItem('skillquest_token', urlParams.get('token'));
+      if (urlParams.get('refresh')) localStorage.setItem('skillquest_refresh', urlParams.get('refresh'));
+      localStorage.setItem('skillquest_user', urlParams.get('user'));
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    // Protection de session : Vérifie la présence du token
+    const token = localStorage.getItem('skillquest_token');
+    const userDataStr = localStorage.getItem('skillquest_user');
+
+    if (!token || !userDataStr) {
+      alert("Session expirée ou utilisateur non connecté. Redirection vers la page d'accueil...");
+      window.location.href = "index.html";
+    }
+
+    try {
+      const user = JSON.parse(userDataStr);
+      document.getElementById('studentName').textContent = user.fullName || user.email || 'Étudiant';
+      document.getElementById('welcomeName').textContent = user.fullName || user.email || 'Étudiant';
+      if (user.avatarUrl) {
+        document.getElementById('studentAvatar').src = user.avatarUrl;
+      }
+    } catch (e) {
+      console.error("Erreur de parsing de session", e);
+    }
+
+    function logout() {
+      localStorage.removeItem('skillquest_token');
+      localStorage.removeItem('skillquest_refresh');
+      localStorage.removeItem('skillquest_user');
+      window.location.href = "index.html";
+    }
+
+    // ===== Intégration gamification-service (XP, niveau, badges, certificats, classement) =====
+    // URL du service (modifiable en dev : localStorage.setItem('skillquest_gamification_api', 'http://localhost:8094'))
+    const GAMIFICATION_API = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8084';
+    const BADGE_ICONS = { FIRST_STEPS: '🚀', CODE_APPRENTICE: '⚡', CODE_WARRIOR: '⚔️', CODE_MASTER: '🏆', COURSE_GRADUATE: '🎓' };
+
+    function esc(value) {
+      return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    async function gamifGet(path) {
+      const res = await fetch(GAMIFICATION_API + path);
+      if (!res.ok) { const err = new Error('HTTP ' + res.status); err.status = res.status; throw err; }
+      return res.json();
+    }
+
+    // Si le profil n'existe pas encore (ex. inscription faite quand le service était arrêté), on l'initialise.
+    async function ensureProfile(userId) {
+      try {
+        return await gamifGet('/api/gamification/profiles/' + userId);
+      } catch (err) {
+        if (err.status !== 404) throw err;
+        await fetch(GAMIFICATION_API + '/api/gamification/profiles', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId })
+        });
+        return gamifGet('/api/gamification/profiles/' + userId);
+      }
+    }
+
+    const fmtDate = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    // Progression vers le certificat, cours par cours (nécessite le jeton de connexion)
+    async function renderQuizProgress() {
+      const box = document.getElementById('quizProgress');
+      const headers = { Authorization: 'Bearer ' + localStorage.getItem('skillquest_token') };
+      const res = await fetch(GAMIFICATION_API + '/api/quizzes', { headers });
+      if (!res.ok) { box.innerHTML = '<div class="text-xs text-slate-400">Reconnectez-vous pour voir vos quiz.</div>'; return; }
+      const quizzes = await res.json();
+      if (quizzes.length === 0) { box.innerHTML = '<div class="text-xs text-slate-400">Aucun quiz disponible pour le moment.</div>'; return; }
+      const courseIds = [...new Set(quizzes.map(q => q.courseId))];
+      const rows = await Promise.all(courseIds.map(c =>
+        fetch(GAMIFICATION_API + '/api/quizzes/progress/' + encodeURIComponent(c), { headers }).then(r => r.ok ? r.json() : null)));
+      box.innerHTML = rows.filter(Boolean).map(p => {
+        const avg = p.averageBestScore == null ? 0 : p.averageBestScore;
+        const ok = avg >= p.requiredAverage;
+        return '<div>' +
+          '<div class="flex items-center justify-between text-xs"><span class="font-semibold text-slate-800">Cours ' + esc(p.courseId) + '</span>' +
+          '<span class="font-mono ' + (ok ? 'text-emerald-600 font-bold' : 'text-slate-500') + '">' + avg + ' % / ' + p.requiredAverage + ' %</span></div>' +
+          '<div class="h-1.5 rounded-full bg-slate-100 mt-1 overflow-hidden"><div class="h-full ' + (ok ? 'bg-emerald-500' : 'bg-violet-500') + '" style="width:' + Math.min(100, avg) + '%"></div></div>' +
+          '<div class="text-[10px] text-slate-500 mt-1">' + (p.courseCompleted ? '✅ cours terminé' : '⏳ cours à terminer') +
+          ' • ' + (p.certificateIssued ? '🎓 certificat obtenu' : 'certificat non obtenu') + '</div></div>';
+      }).join('');
+    }
+
+    async function loadGamification() {
+      let me;
+      try { me = JSON.parse(localStorage.getItem('skillquest_user')); } catch (e) { return; }
+      const userId = me && (me.userId || me.id);
+      if (!userId) return;
+
+      try {
+        const profile = await ensureProfile(userId);
+        const [catalog, mine, certified, board] = await Promise.all([
+          gamifGet('/api/gamification/badges'),
+          gamifGet('/api/gamification/badges/user/' + userId),
+          gamifGet('/api/certifications/' + userId),
+          gamifGet('/api/gamification/leaderboard?limit=5')
+        ]);
+
+        // XP, niveau, rang
+        document.getElementById('userXpBadge').textContent = profile.totalXP + ' XP';
+        document.getElementById('userLevelBadge').textContent = 'Niv. ' + profile.currentLevel;
+        document.getElementById('metricXp').textContent = profile.totalXP + ' XP';
+        document.getElementById('metricRank').textContent =
+          'Rang #' + profile.globalRank + ' • encore ' + profile.xpToNextLevel + ' XP pour le niveau ' + (profile.currentLevel + 1);
+
+        // Badges : débloqués en couleur, les autres verrouillés
+        const unlocked = new Map(mine.map(b => [b.codeName, b]));
+        document.getElementById('badgesGrid').innerHTML = catalog.map(b => {
+          const icon = BADGE_ICONS[b.codeName] || '🎖️';
+          const got = unlocked.get(b.codeName);
+          if (got) {
+            return '<div class="p-3 rounded-lg border border-emerald-200 bg-emerald-50/60 text-center">' +
+              '<div class="text-xl">' + icon + '</div>' +
+              '<div class="text-xs font-bold text-slate-800 mt-1">' + esc(b.title) + '</div>' +
+              '<div class="text-[10px] text-emerald-700 font-mono">' + fmtDate(got.unlockedAt) + '</div></div>';
+          }
+          const hint = b.requiredXP != null ? b.requiredXP + ' XP' : esc(b.description);
+          return '<div class="p-3 rounded-lg border border-dashed border-slate-300 bg-white text-center opacity-70">' +
+            '<div class="text-xl">🔒</div>' +
+            '<div class="text-xs font-bold text-slate-400 mt-1">' + esc(b.title) + '</div>' +
+            '<div class="text-[10px] text-slate-400 font-mono">' + hint + '</div></div>';
+        }).join('');
+
+        // Certificats
+        const certs = certified.certificates;
+        document.getElementById('certList').innerHTML = certs.length === 0
+          ? '<div class="text-xs text-slate-400">Aucun certificat pour le moment. Terminez un cours pour en obtenir un.</div>'
+          : certs.map(c =>
+              '<div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70">' +
+              '<div class="text-xs font-bold text-slate-800">' + esc(c.courseTitle) + '</div>' +
+              '<div class="text-[10px] text-slate-500 font-mono mt-0.5">Délivré le ' + fmtDate(c.issuedAt) + '</div>' +
+              '<div class="flex space-x-3 mt-1.5 text-[11px]">' +
+              '<a class="text-sky-700 underline" target="_blank" rel="noopener" href="' + GAMIFICATION_API + '/api/certifications/' + c.id + '/pdf">Télécharger le PDF</a>' +
+              '<a class="text-slate-600 underline" target="_blank" rel="noopener" href="' + GAMIFICATION_API + '/api/certifications/' + c.id + '/verify?hash=' + c.certificateHash + '">Vérifier</a>' +
+              '</div></div>').join('');
+
+        // Classement
+        document.getElementById('leaderboardList').innerHTML = board.map(e => {
+          const mineRow = e.userId === userId;
+          return '<li class="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-md ' +
+            (mineRow ? 'bg-amber-50 border border-amber-200 font-bold' : 'bg-slate-50') + '">' +
+            '<span class="font-mono text-slate-500">#' + e.rank + '</span>' +
+            '<span class="flex-1 mx-3 text-slate-800">' + (mineRow ? 'Vous' : 'Étudiant ' + esc(e.userId.slice(0, 8))) + '</span>' +
+            '<span class="font-mono text-slate-600">' + e.totalXP + ' XP • Niv. ' + e.currentLevel + '</span></li>';
+        }).join('') || '<li class="text-xs text-slate-400">Aucun joueur pour le moment.</li>';
+        try { await renderQuizProgress(); }
+        catch (e) { document.getElementById('quizProgress').innerHTML = '<div class="text-xs text-slate-400">Quiz indisponibles.</div>'; }
+      } catch (err) {
+        console.error('gamification-service indisponible', err);
+        const status = document.getElementById('gamifStatus');
+        status.textContent = 'Service de gamification indisponible (' + err.message + '). Vérifiez qu\'il tourne sur ' + GAMIFICATION_API + '.';
+        status.classList.remove('hidden');
+        // Ne pas laisser « … » à l'écran quand le service est arrêté
+        document.getElementById('userXpBadge').textContent = '— XP';
+        document.getElementById('userLevelBadge').textContent = 'Niv. —';
+        document.getElementById('metricXp').textContent = '— XP';
+        document.getElementById('metricRank').textContent = 'Service de gamification indisponible';
+        document.getElementById('badgesGrid').innerHTML = '';
+        document.getElementById('certList').innerHTML = '';
+        document.getElementById('leaderboardList').innerHTML = '';
+      }
+      lucide.createIcons();
+    }
+
+    loadGamification();
+
+    lucide.createIcons();
+  </script>
+</body>
+</html>
