@@ -2,27 +2,69 @@ sequenceDiagram
     autonumber
     title Diagramme d'Interaction des Classes Internes : Job Board & Recruitment Service
 
-    participant Ctrl as JobBoardController
-    participant Svc as JobBoardService
-    participant GamifClient as GamificationRestClient
+    participant Ctrl as JobController
+    participant AppSvc as ApplicationService
+    participant ProfSvc as ProfileService
+    participant GamifClient as GamificationClient
+    participant JobSvc as JobService
     participant PostRepo as JobPostingRepository
     participant AppRepo as JobApplicationRepository
-    participant AppEnt as JobApplication (Entity)
-    participant EventPub as RabbitMQEventPublisher
-    participant BadgeConsumer as BadgeUnlockedConsumer
+    participant SnapRepo as CandidateProfileSnapshotRepository
+    participant EventPub as JobEventPublisher
+    participant BadgeListener as BadgeUnlockedListener
+    participant NotifSvc as JobNotificationService
+    participant Finder as EligibleStudentFinder
+    participant AuthClient as AuthClient
+    participant NotifRepo as JobNotificationRecordRepository
+    participant MailSvc as notification-service
 
-    Note over Ctrl,EventPub: Scénario 1 : Candidature Certifiée (REST Synchrone & Publication)
-    Ctrl->>Svc: applyToJob(jobId, candidateId)
-    Svc->>GamifClient: getCertifiedProfile(candidateId) [REST Synchrone]
-    GamifClient-->>Svc: CertifiedProfileDto(xp=3250, badges=["Java Master"])
-    Svc->>PostRepo: findById(jobId)
-    PostRepo-->>Svc: jobPosting
-    Svc->>Svc: calculateMatchingScore(posting, profile) -> score = 94%
-    Svc->>AppEnt: new JobApplication(jobId, candidateId, score=94)
-    Svc->>AppRepo: save(application)
-    Svc->>EventPub: publishJobApplicationSubmittedEvent(applicationId, recruiterId) [RabbitMQ]
-    Svc-->>Ctrl: ApplicationResponseDto(applicationId, score=94)
+    Note over Ctrl,EventPub: Scénario 1 : Candidature certifiée (REST synchrone + publication)
+    Ctrl->>AppSvc: apply(jobId, candidateId)
+    AppSvc->>JobSvc: getEntity(jobId)
+    JobSvc->>PostRepo: findById(jobId)
+    PostRepo-->>AppSvc: jobPosting (ouverte ?)
+    AppSvc->>AppRepo: existsByJobPostingIdAndCandidateId()
+    AppSvc->>ProfSvc: fetchLive(candidateId)
+    ProfSvc->>GamifClient: getCertifiedProfile(candidateId) [REST synchrone]
+    GamifClient-->>ProfSvc: CertifiedProfile(xp, badges, certificats)
+    ProfSvc->>SnapRepo: save(snapshot)
+    ProfSvc-->>AppSvc: CandidateMatchingProfile
+    AppSvc->>AppSvc: meetsMinimumXP() sinon 422, calculateMatch() -> score
+    AppSvc->>AppRepo: save(JobApplication) [index unique offre + candidat]
+    AppSvc->>EventPub: publishApplicationSubmitted() [RabbitMQ job.application.submitted]
+    AppSvc-->>Ctrl: ApplyResponse(applicationId, score)
 
-    Note over BadgeConsumer,Svc: Scénario 2 : Recalcul Matching (Consommation Asynchrone)
-    BadgeConsumer->>Svc: handleBadgeUnlocked(BadgeUnlockedEvent)
-    Svc->>Svc: refreshMatchedJobsForCandidate(candidateId)
+    Note over Ctrl,EventPub: Scénario 2 : Le recruteur change le statut, ou le candidat retire sa candidature
+    Ctrl->>AppSvc: updateStatus(...) / withdraw(applicationId, candidateId)
+    AppSvc->>AppRepo: save(application avec le nouveau statut)
+    AppSvc->>EventPub: publishStatusChanged() [RabbitMQ job.application.status_changed]
+
+    Note over BadgeListener,ProfSvc: Scénario 3 : Recalcul du profil (consommation asynchrone)
+    BadgeListener->>ProfSvc: refreshAfterBadgeUnlocked(BadgeUnlockedEvent)
+    ProfSvc->>GamifClient: getCertifiedProfile(userId) [REST]
+    ProfSvc->>SnapRepo: save(snapshot) (ou fusion avec l'événement si gamification est injoignable)
+
+    Note over Ctrl,JobSvc: Scénario 4 : Offres recommandées (tolérance aux pannes)
+    Ctrl->>JobSvc: matchedFor(candidateId)
+    JobSvc->>ProfSvc: fetchWithFallback(candidateId)
+    ProfSvc-->>JobSvc: profil live, ou dernier snapshot si gamification est injoignable
+    JobSvc->>PostRepo: findByOpenTrueAndMinimumRequiredXPLessThanEqual...
+    JobSvc-->>Ctrl: offres filtrées et triées par score
+
+    Note over Ctrl,EventPub: Scénario 5 : Nouvelle offre, e-mail aux étudiants éligibles (asynchrone)
+    Ctrl->>JobSvc: create(recruiterId, request)
+    JobSvc->>PostRepo: save(jobPosting)
+    JobSvc-)NotifSvc: notifyNewJobAsync(jobPosting) [en arrière-plan]
+    JobSvc-->>Ctrl: 201 PUBLISHED (réponse immédiate)
+    NotifSvc->>Finder: findFor(jobPosting)
+    Finder->>GamifClient: getLeaderboard(50) [REST]
+    loop pour chaque étudiant avec assez d'XP
+        Finder->>ProfSvc: fetchLive(userId) [REST certifications]
+        Finder->>Finder: XP minimum atteint ? au moins une compétence validée ?
+        Finder->>AuthClient: getUser(userId) [REST : e-mail, rôle, actif]
+    end
+    loop pour chaque étudiant éligible
+        NotifSvc->>NotifRepo: save(JobNotificationRecord) [index unique offre + étudiant]
+        NotifSvc->>EventPub: publishJobMatchFound() [RabbitMQ job.match.found]
+    end
+    EventPub-)MailSvc: notification-service (Node.js) envoie l'e-mail et publie NotificationDispatchedEvent

@@ -53,7 +53,7 @@
           <span class="text-base font-bold text-slate-900">SkillQuest</span>
         </a>
         <span class="text-slate-300">/</span>
-        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-mono">
+        <span id="portalBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-mono">
           PORTAIL ENTREPRISES &bull; RECRUTEUR
         </span>
       </div>
@@ -61,7 +61,6 @@
       <!-- Quick Nav Links -->
       <nav class="hidden md:flex items-center space-x-6 text-sm font-medium text-slate-600">
         <a href="#talents" class="hover:text-slate-900 text-slate-900 font-semibold transition-colors">Vivier de Talents</a>
-        <a href="#tests" class="hover:text-slate-900 transition-colors">Épreuves Techniques</a>
         <a href="#offres" class="hover:text-slate-900 transition-colors">Offres Publiées</a>
         <a href="#analytics" class="hover:text-slate-900 transition-colors">Statistiques</a>
       </nav>
@@ -71,7 +70,7 @@
         <!-- Verified Enterprise Badge -->
         <div class="hidden sm:flex items-center space-x-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
           <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
-          <span>Entreprise Vérifiée</span>
+          <span id="verifiedLabel">Entreprise Vérifiée</span>
         </div>
 
         <!-- User info -->
@@ -158,101 +157,170 @@
       </div>
     </div>
 
-    <!-- TALENT REPOSITORY -->
-    <div class="space-y-4" id="talents">
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+    <!-- OFFRES PUBLIÉES : module Job Board & Recruitment (job-board-service, port 8085) -->
+    <div class="space-y-4" id="offres" data-view="jobs">
+      <div id="jbHeader" class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
           <h2 class="text-lg font-bold text-slate-900 flex items-center space-x-2">
-            <i data-lucide="code-2" class="w-5 h-5 text-slate-700"></i>
-            <span>Vivier de Développeurs Certifiés par Code</span>
+            <i data-lucide="briefcase" class="w-5 h-5 text-slate-700"></i>
+            <span id="jbHeading">Mes offres</span>
           </h2>
-          <p class="text-xs text-slate-500 mt-0.5">Étudiants ayant validé leurs soumissions sur le sandbox Docker SkillQuest</p>
+          <p id="jbSubheading" class="text-xs text-slate-500 mt-0.5">Proposez une offre : un administrateur l'accepte ou la refuse avant sa publication.</p>
         </div>
+        <button id="jbToggleForm" type="button" class="px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-semibold transition-all shadow-sm flex items-center space-x-2">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span id="jbToggleLabel">Ajouter une offre</span>
+        </button>
+      </div>
 
-        <!-- Filter tabs -->
-        <div class="flex items-center space-x-2 bg-slate-100 p-1 rounded-lg text-xs font-medium">
-          <button class="px-2.5 py-1 bg-white text-slate-900 rounded shadow-sm font-semibold">Tous</button>
-          <button class="px-2.5 py-1 text-slate-600 hover:text-slate-900">Java / Spring</button>
-          <button class="px-2.5 py-1 text-slate-600 hover:text-slate-900">Python</button>
-          <button class="px-2.5 py-1 text-slate-600 hover:text-slate-900">Go / Microservices</button>
+      <!-- Chiffres clés (administrateur) -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 hidden" id="jbStatsGrid">
+        <div class="card-clean p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-medium">Demandes en attente</span>
+            <i data-lucide="inbox" class="w-4 h-4 text-amber-500"></i>
+          </div>
+          <div class="text-2xl font-extrabold text-slate-900 font-mono" id="jbStatPending">–</div>
+          <div class="text-[11px] text-slate-500 font-medium mt-1">à accepter ou refuser</div>
+        </div>
+        <div class="card-clean p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-medium">Offres ouvertes</span>
+            <i data-lucide="briefcase" class="w-4 h-4 text-purple-600"></i>
+          </div>
+          <div class="text-2xl font-extrabold text-slate-900 font-mono" id="jbStatOpen">–</div>
+          <div class="text-[11px] text-slate-500 font-medium mt-1">visibles par les étudiants</div>
+        </div>
+        <div class="card-clean p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-medium">Candidatures</span>
+            <i data-lucide="users" class="w-4 h-4 text-blue-600"></i>
+          </div>
+          <div class="text-2xl font-extrabold text-slate-900 font-mono" id="jbStatApps">–</div>
+          <div class="text-[11px] text-slate-500 font-medium mt-1">retirées exclues</div>
+        </div>
+        <div class="card-clean p-5">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-medium">Candidats recrutés</span>
+            <i data-lucide="user-check" class="w-4 h-4 text-emerald-600"></i>
+          </div>
+          <div class="text-2xl font-extrabold text-slate-900 font-mono" id="jbStatRecruited">–</div>
+          <div class="text-[11px] text-slate-500 font-medium mt-1">candidatures acceptées</div>
         </div>
       </div>
 
-      <!-- Candidate 1 -->
-      <div class="card-clean p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-        <div class="flex items-start space-x-4">
-          <img src="https://api.dicebear.com/7.x/bottts/svg?seed=alex.google" alt="Alex" class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200">
+      <!-- Onglets (administrateur) : demandes / offres / statistiques -->
+      <div id="jbTabs" class="hidden items-center gap-1 border-b border-slate-200" role="tablist" aria-label="Sections du module Job Board">
+        <button type="button" id="jbTabRequests" role="tab">Demandes</button>
+        <button type="button" id="jbTabOffers" role="tab">Offres</button>
+        <button type="button" id="jbTabStats" role="tab">Statistiques</button>
+      </div>
+
+      <div id="jbPaneOffers" class="space-y-4">
+      <!-- Formulaire de publication / modification -->
+      <form id="jbForm" class="card-clean p-5 space-y-4 hidden">
+        <h3 id="jbFormTitle" class="text-sm font-bold text-slate-900">Publier une offre</h3>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <label class="md:col-span-2 block text-xs font-semibold text-slate-700">Titre du poste
+            <input id="jbTitle" required maxlength="200" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="Développeur Backend Java / Spring Boot">
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">Entreprise
+            <input id="jbCompany" required maxlength="200" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:ring-2 focus:ring-purple-500">
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">Lieu
+            <input id="jbLocation" required maxlength="200" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="Tunis, Paris (Hybride)…">
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">Type de contrat
+            <select id="jbContract" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal bg-white focus:outline-none focus:ring-2 focus:ring-purple-500">
+              <option value="CDI">CDI</option><option value="CDD">CDD</option><option value="INTERNSHIP">Stage</option>
+              <option value="PFE">PFE</option><option value="APPRENTICESHIP">Alternance</option><option value="FREELANCE">Freelance</option>
+            </select>
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">Mode de travail
+            <select id="jbWorkMode" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal bg-white focus:outline-none focus:ring-2 focus:ring-purple-500">
+              <option value="ON_SITE">Sur place</option><option value="HYBRID">Hybride</option><option value="REMOTE">Télétravail</option>
+            </select>
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">XP minimum exigée
+            <input id="jbXp" type="number" min="0" value="0" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:ring-2 focus:ring-purple-500">
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">Date limite de candidature <span class="font-normal text-slate-400">(facultatif)</span>
+            <input id="jbDeadline" type="date" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:ring-2 focus:ring-purple-500">
+            <span class="block mt-1 text-[11px] font-normal text-slate-400">Dernier jour pour postuler ; fermeture automatique le lendemain.</span>
+          </label>
+          <label class="md:col-span-4 block text-xs font-semibold text-slate-700">Compétences demandées (séparées par des virgules)
+            <input id="jbSkills" required class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="Java, Spring Boot, RabbitMQ">
+          </label>
+        </div>
+        <label class="block text-xs font-semibold text-slate-700">Description
+          <textarea id="jbDescription" required maxlength="5000" rows="3" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+        </label>
+        <div class="flex items-center gap-3">
+          <button id="jbSubmit" type="submit" class="px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-semibold transition-all disabled:opacity-50">Publier l'offre</button>
+          <button id="jbCancel" type="button" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors">Annuler</button>
+        </div>
+      </form>
+
+      <!-- Liste de mes offres -->
+      <div id="jbList" class="space-y-3">
+        <div class="card-clean p-6 text-center text-xs text-slate-500">Chargement de vos offres…</div>
+      </div>
+
+      <!-- VIVIER DE TALENTS : les meilleurs étudiants pour une offre (GET /api/jobs/{id}/talents) -->
+      <div class="space-y-3 pt-4" id="talents">
+        <div class="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-3">
           <div>
-            <div class="flex items-center space-x-2.5">
-              <h3 class="text-sm font-bold text-slate-900">Alex GoogleDev</h3>
-              <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-mono font-bold">450 XP &bull; Niv. 4</span>
-              <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">Disponible pour stage/CDI</span>
-            </div>
-            <p class="text-xs text-slate-500 mt-1">Étudiant Ingénieur &bull; Spécialisation Architectures Distribuées &amp; Backend</p>
-            <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
-              <span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">Java 17</span>
-              <span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">Spring Boot 3</span>
-              <span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">PostgreSQL</span>
-              <span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">RabbitMQ</span>
-              <span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">Docker</span>
-            </div>
+            <h2 class="text-lg font-bold text-slate-900 flex items-center space-x-2">
+              <i data-lucide="users" class="w-5 h-5 text-slate-700"></i>
+              <span>Vivier de talents</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Les meilleurs étudiants de la plateforme pour une de vos offres, classés par compatibilité (XP et compétences validées).</p>
           </div>
+          <label class="block text-xs font-semibold text-slate-700 w-full sm:w-72">Offre
+            <select id="tpJob" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal bg-white focus:outline-none focus:ring-2 focus:ring-purple-500">
+              <option value="">Aucune offre acceptée pour le moment</option>
+            </select>
+          </label>
         </div>
-
-        <div class="flex md:flex-col items-end justify-between w-full md:w-auto gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
-          <div class="text-right">
-            <div class="text-xs font-mono font-bold text-emerald-600">Score Sandbox : 98 / 100</div>
-            <div class="text-[10px] text-slate-400">18 défis validés sans erreur</div>
-          </div>
-          <div class="flex items-center space-x-2">
-            <button onclick="alert('Rapport de code complet d\'Alex : 100% de tests unitaires passés')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors">
-              Voir le code
-            </button>
-            <button onclick="alert('Invitation au test technique envoyée à Alex !')" class="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-semibold transition-colors flex items-center space-x-1.5">
-              <i data-lucide="mail" class="w-3.5 h-3.5"></i>
-              <span>Contacter</span>
-            </button>
-          </div>
-        </div>
+        <div id="tpList" class="space-y-3"></div>
+      </div>
       </div>
 
-      <!-- Candidate 2 -->
-      <div class="card-clean p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-        <div class="flex items-start space-x-4">
-          <img src="https://api.dicebear.com/7.x/bottts/svg?seed=sarah.github" alt="Sarah" class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200">
-          <div>
-            <div class="flex items-center space-x-2.5">
-              <h3 class="text-sm font-bold text-slate-900">Sarah GitMaster</h3>
-              <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-mono font-bold">620 XP &bull; Niv. 5</span>
-              <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold">En entretien</span>
-            </div>
-            <p class="text-xs text-slate-500 mt-1">Développeuse Fullstack &bull; Passionnée Algorithmes &amp; Performance</p>
-            <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
-              <span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">Python</span>
-              <span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">Go</span>
-              <span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">Redis</span>
-              <span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">Kubernetes</span>
-            </div>
+      <!-- Statistiques de la plateforme, réservées à l'administrateur (GET /api/jobs/stats/overview) -->
+      <div id="jbPaneStats" class="hidden space-y-4">
+
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <i data-lucide="bar-chart-3" class="w-5 h-5 text-slate-700"></i>
+            <span>Statistiques</span>
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Les recrutements sur toute la plateforme</p>
+        </div>
+
+        <!-- Toute la plateforme : offres les plus recrutées (GET /api/jobs/stats/overview) -->
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Toute la plateforme</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Offres et recrutements de tous les recruteurs. Un candidat est « recruté » quand sa candidature est acceptée. Aucune donnée personnelle n'est affichée.</p>
+        </div>
+        <div id="jbMarketKpis" class="grid grid-cols-2 md:grid-cols-4 gap-4"></div>
+        <div class="card-clean p-5">
+          <h3 class="text-sm font-bold text-slate-900">Offres les plus recrutées</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Classées par nombre de candidats recrutés, puis par nombre de candidatures</p>
+          <div id="jbTopRecruited" class="mt-3 overflow-x-auto"></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card-clean p-5">
+            <h3 class="text-sm font-bold text-slate-900">Entreprises qui recrutent le plus</h3>
+            <div id="jbTopCompanies" class="mt-4 space-y-3"></div>
+          </div>
+          <div class="card-clean p-5">
+            <h3 class="text-sm font-bold text-slate-900">Compétences les plus demandées</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Dans les offres actuellement ouvertes</p>
+            <div id="jbMarketSkills" class="mt-3 flex flex-wrap gap-2"></div>
           </div>
         </div>
 
-        <div class="flex md:flex-col items-end justify-between w-full md:w-auto gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
-          <div class="text-right">
-            <div class="text-xs font-mono font-bold text-emerald-600">Score Sandbox : 95 / 100</div>
-            <div class="text-[10px] text-slate-400">22 défis validés</div>
-          </div>
-          <div class="flex items-center space-x-2">
-            <button onclick="alert('Rapport de code complet de Sarah')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors">
-              Voir le code
-            </button>
-            <button onclick="alert('Invitation envoyée à Sarah !')" class="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-semibold transition-colors flex items-center space-x-1.5">
-              <i data-lucide="mail" class="w-3.5 h-3.5"></i>
-              <span>Contacter</span>
-            </button>
-          </div>
-        </div>
       </div>
-
     </div>
 
   </main>
@@ -274,6 +342,14 @@
         window.location.replace("index.html");
         return false;
       }
+      // Un étudiant n'a pas accès à l'espace entreprise : retour vers son propre espace
+      try {
+        const roles = JSON.parse(currentUser).roles || [];
+        if (roles.includes('ROLE_STUDENT') && !roles.includes('ROLE_RECRUITER') && !roles.includes('ROLE_ADMIN')) {
+          window.location.replace("dashboard-student.html");
+          return false;
+        }
+      } catch (e) { /* session illisible : la suite de la page la signale */ }
       return true;
     }
 
@@ -319,5 +395,655 @@
 
     lucide.createIcons();
   </script>
+
+  <!-- Module Job Board & Recruitment : offres, candidatures et statuts (job-board-service, port 8085) -->
+  <script>
+  (function () {
+    const JOB_API = 'http://localhost:8085';
+    const AUTH_API = 'http://localhost:8081';
+    const CONTRACTS = { CDI: 'CDI', CDD: 'CDD', INTERNSHIP: 'Stage', PFE: 'PFE', APPRENTICESHIP: 'Alternance', FREELANCE: 'Freelance' };
+    const WORK_MODES = { ON_SITE: 'Sur place', HYBRID: 'Hybride', REMOTE: 'Télétravail' };
+    const STATUSES = { UNDER_REVIEW: 'En cours d\'examen', INTERVIEW: 'Entretien', ACCEPTED: 'Accepté', REJECTED: 'Refusé' };
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('fr-FR') : '';
+    const names = {};            // id candidat -> nom complet
+    const appsByJob = {};        // id offre -> candidatures
+
+    function toast(message, ok) {
+      let box = $('jbToast');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'jbToast';
+        box.className = 'fixed bottom-5 right-5 z-50 space-y-2';
+        document.body.appendChild(box);
+      }
+      const el = document.createElement('div');
+      el.className = 'px-4 py-2.5 rounded-lg text-xs font-semibold text-white shadow-lg max-w-sm ' + (ok ? 'bg-emerald-600' : 'bg-red-600');
+      el.textContent = message;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4500);
+    }
+
+    // Renouvellement automatique de la session (le token d'accès dure 15 minutes).
+    // Le refresh token est à usage unique côté auth-service : un seul renouvellement à la fois, même entre onglets.
+    let refreshing = null;
+    function refreshSession(usedToken) {
+      const run = async () => {
+        if (localStorage.getItem('skillquest_token') !== usedToken) return; // déjà renouvelé par un autre appel ou onglet
+        const rt = localStorage.getItem('skillquest_refresh');
+        if (!rt) throw new Error('pas de refresh token');
+        const res = await fetch(AUTH_API + '/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
+        if (!res.ok) throw new Error('renouvellement refusé');
+        const d = await res.json();
+        localStorage.setItem('skillquest_token', d.accessToken);
+        if (d.refreshToken) localStorage.setItem('skillquest_refresh', d.refreshToken);
+      };
+      if (!refreshing) {
+        refreshing = (navigator.locks ? navigator.locks.request('skillquest-refresh', run) : run()).finally(() => { refreshing = null; });
+      }
+      return refreshing;
+    }
+    let expiredShown = false;
+    function sessionExpired() {
+      if (expiredShown) return;
+      expiredShown = true;
+      toast('Session expirée : vous allez être redirigé vers la connexion.', false);
+      setTimeout(() => { try { logout(); } catch (e) { window.location.replace('index.html'); } }, 2500);
+    }
+
+    async function jobApi(path, opts, retried) {
+      opts = opts || {};
+      const used = localStorage.getItem('skillquest_token');
+      const headers = { 'Authorization': 'Bearer ' + used };
+      if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+      let res;
+      try {
+        res = await fetch(JOB_API + path, { method: opts.method || 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+      } catch (e) {
+        throw new Error('Le module Job Board (port 8085) ne répond pas. Vérifiez qu\'il est démarré.');
+      }
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+      if (!res.ok) {
+        if (res.status === 401) {
+          if (!retried) {
+            try { await refreshSession(used); } catch (e) { sessionExpired(); throw new Error('Session expirée : reconnectez-vous.'); }
+            return jobApi(path, opts, true);
+          }
+          sessionExpired();
+          throw new Error('Session expirée : reconnectez-vous.');
+        }
+        if (res.status === 403) throw new Error((data && data.message) || 'Action réservée à l\'administrateur. Reconnectez-vous si votre rôle vient de changer.');
+        throw new Error((data && data.message) || ('Erreur ' + res.status));
+      }
+      return data;
+    }
+
+    async function candidateName(id) {
+      if (names[id]) return names[id];
+      try {
+        const res = await fetch(AUTH_API + '/api/auth/users/' + encodeURIComponent(id) + '/summary');
+        if (res.ok) { const u = await res.json(); names[id] = u.fullName || u.email || id.slice(0, 8) + '…'; }
+        else names[id] = id.slice(0, 8) + '…';
+      } catch (e) { names[id] = id.slice(0, 8) + '…'; }
+      return names[id];
+    }
+
+    const chip = s => '<span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">' + esc(s) + '</span>';
+    const scoreClass = n => n >= 80 ? 'text-emerald-600' : n >= 50 ? 'text-amber-600' : 'text-red-600';
+
+    // ---- Rôle : le recruteur propose des offres ; l'administrateur décide, gère et consulte les statistiques ----
+    let isAdmin = false;
+    try { isAdmin = (JSON.parse(localStorage.getItem('skillquest_user')).roles || []).includes('ROLE_ADMIN'); }
+    catch (e) { isAdmin = false; }
+
+    const pill = (text, classes) => '<span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + classes + '">' + text + '</span>';
+
+    // ---- Date limite de candidature (AAAA-MM-JJ) : affichage sans conversion de fuseau ----
+    const fmtDeadline = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
+    function todayIso() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function deadlineBadge(job) {
+      if (!job.applicationDeadline) return '';
+      const date = fmtDeadline(job.applicationDeadline);
+      const left = job.daysLeft;
+      if (left < 0) return pill('Date limite dépassée (' + date + ')', 'bg-red-50 text-red-700 border-red-200');
+      const when = left === 0 ? 'dernier jour' : left === 1 ? 'demain' : 'encore ' + left + ' jours';
+      return pill('Date limite : ' + date + ' &middot; ' + when, left <= 3 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-600 border-slate-200');
+    }
+    function stateBadge(job) {
+      if (job.moderationStatus === 'PENDING') return pill('En attente de validation', 'bg-amber-50 text-amber-700 border-amber-200');
+      if (job.moderationStatus === 'REJECTED') return pill('Refusée', 'bg-red-50 text-red-700 border-red-200');
+      if (job.open) return pill(isAdmin ? 'Ouverte' : 'Acceptée et publiée', 'bg-emerald-50 text-emerald-700 border-emerald-200');
+      return pill('Fermée', 'bg-slate-100 text-slate-600 border-slate-200');
+    }
+
+    const button = (action, label, classes) => '<button type="button" data-action="' + action + '" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ' + classes + '">' + label + '</button>';
+    const neutral = 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200';
+    const accept = 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-600';
+    const danger = 'bg-white hover:bg-red-50 text-red-600 border-red-200';
+
+    function actions(job) {
+      if (!isAdmin) {
+        // Le recruteur voit les candidats de ses offres acceptées et choisit qui convoquer à un entretien
+        if (job.moderationStatus !== 'APPROVED') return '';
+        const n = appsByJob[job.id] ? appsByJob[job.id].filter(a => a.status !== 'WITHDRAWN').length : '…';
+        return button('apps', 'Candidats (' + n + ')', accept);
+      }
+      if (job.moderationStatus === 'PENDING') return button('approve', 'Accepter', accept) + button('reject', 'Refuser', danger);
+      if (job.moderationStatus === 'REJECTED') return button('approve', 'Accepter finalement', neutral);
+      const count = appsByJob[job.id] ? appsByJob[job.id].length : '…';
+      return button('edit', 'Modifier', neutral) + button('apps', 'Candidatures (' + count + ')', neutral) +
+        (job.open ? button('close', 'Fermer', danger) : button('reopen', 'Rouvrir', neutral));
+    }
+
+    // ---- Carte du lieu de l'offre (Leaflet + OpenStreetMap, voir job-map.js) ----
+    const hasPosition = job => typeof job.latitude === 'number' && typeof job.longitude === 'number';
+    const openMaps = new Set(); // les cartes ouvertes restent ouvertes quand la liste est redessinée
+
+    async function showMap(jobId) {
+      const job = currentJobs.find(j => j.id === jobId);
+      const card = document.querySelector('[data-job="' + CSS.escape(jobId) + '"]');
+      if (!job || !card) return;
+      const box = card.querySelector('[data-mapbox]');
+      const btn = card.querySelector('[data-action="map"]');
+      box.classList.remove('hidden');
+      if (btn) btn.textContent = 'Masquer la carte';
+      openMaps.add(jobId);
+      try { await JobMap.show(box, [{ lat: job.latitude, lon: job.longitude, title: job.jobTitle, subtitle: job.companyName + ' • ' + job.location }]); }
+      catch (err) { hideMap(jobId); toast(err.message, false); }
+    }
+    function hideMap(jobId) {
+      openMaps.delete(jobId);
+      const card = document.querySelector('[data-job="' + CSS.escape(jobId) + '"]');
+      if (!card) return;
+      card.querySelector('[data-mapbox]').classList.add('hidden');
+      const btn = card.querySelector('[data-action="map"]');
+      if (btn) btn.textContent = 'Voir sur la carte';
+    }
+
+    function jobCard(job) {
+      const author = isAdmin && names[job.recruiterId] ? ' &bull; proposée par <strong>' + esc(names[job.recruiterId]) + '</strong>' : '';
+      const verb = job.moderationStatus === 'APPROVED' ? 'publiée le ' : 'envoyée le ';
+      const reason = job.moderationStatus === 'REJECTED' && job.rejectionReason
+        ? '<p class="text-xs bg-red-50 text-red-700 border border-red-200 rounded-lg px-3 py-2 mt-2.5">Motif du refus : ' + esc(job.rejectionReason) + '</p>' : '';
+      return `
+        <div class="card-clean p-5" data-job="${esc(job.id)}">
+          <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-900">${esc(job.jobTitle)}</h3>
+                ${stateBadge(job)}
+                <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-mono font-bold">XP min. ${esc(job.minimumRequiredXP)}</span>
+                ${deadlineBadge(job)}
+              </div>
+              <p class="text-xs text-slate-500 mt-1">${esc(job.companyName)} &bull; ${esc(job.location)} &bull; ${esc(CONTRACTS[job.contractType] || job.contractType)} &bull; ${esc(WORK_MODES[job.workMode] || WORK_MODES.ON_SITE)} &bull; ${verb}${fmtDate(job.postedAt)}${author}</p>
+              <div class="flex flex-wrap items-center gap-1.5 mt-2.5">${(job.requiredSkills || []).map(chip).join('')}</div>
+              <p class="text-xs text-slate-600 mt-2.5 leading-relaxed">${esc(job.description)}</p>
+              ${reason}
+              ${hasPosition(job) ? '<button type="button" data-action="map" class="mt-2.5 text-[11px] font-semibold text-purple-700 hover:text-purple-500">' + (openMaps.has(job.id) ? 'Masquer la carte' : 'Voir sur la carte') + '</button>' : ''}
+              <div data-mapbox class="hidden mt-2.5 h-52 w-full max-w-md rounded-lg overflow-hidden border border-slate-200 z-0"></div>
+            </div>
+            <div class="flex items-center space-x-2 shrink-0">${actions(job)}</div>
+          </div>
+          <div class="hidden mt-4 pt-4 border-t border-slate-100" data-appbox></div>
+        </div>`;
+    }
+
+    let currentJobs = [];
+    let activeTab = isAdmin ? 'requests' : 'offers';
+
+    function visibleJobs() {
+      if (!isAdmin) return currentJobs;
+      return currentJobs.filter(j => (j.moderationStatus === 'PENDING') === (activeTab === 'requests'));
+    }
+
+    function renderJobs() {
+      const list = visibleJobs();
+      const empty = !isAdmin ? 'Vous n\'avez encore proposé aucune offre. Cliquez sur « Ajouter une offre » pour commencer.'
+        : activeTab === 'requests' ? 'Aucune demande en attente. Les offres envoyées par les recruteurs apparaîtront ici.'
+        : 'Aucune offre pour le moment.';
+      const openBoxes = [...document.querySelectorAll('[data-job] [data-appbox]:not(.hidden)')].map(b => b.closest('[data-job]').dataset.job);
+      $('jbList').innerHTML = list.length ? list.map(jobCard).join('')
+        : '<div class="card-clean p-8 text-center text-xs text-slate-500">' + empty + '</div>';
+      openBoxes.forEach(id => toggleApps(id, true));
+      [...openMaps].forEach(showMap);
+    }
+
+    async function updateSummary() {
+      if (!isAdmin) return;
+      const pending = currentJobs.filter(j => j.moderationStatus === 'PENDING').length;
+      $('jbStatPending').textContent = String(pending);
+      $('jbTabRequests').textContent = 'Demandes (' + pending + ')';
+      try {
+        const o = await jobApi('/api/jobs/stats/overview');
+        $('jbStatOpen').textContent = String(o.openJobs);
+        $('jbStatApps').textContent = String(o.totalApplications);
+        $('jbStatRecruited').textContent = String(o.totalRecruited);
+      } catch (e) { /* le module signale déjà l'erreur dans la liste */ }
+    }
+
+    // ---- Vivier de talents : les meilleurs étudiants pour une offre, et invitation à postuler ----
+    // L'adresse e-mail de l'étudiant n'est jamais affichée : « Inviter » lui envoie un e-mail depuis la plateforme.
+    const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+
+    function fillTalentJobs() {
+      const select = $('tpJob');
+      const eligible = currentJobs.filter(j => j.moderationStatus === 'APPROVED' && j.open);
+      const previous = select.value;
+      select.innerHTML = eligible.length
+        ? eligible.map(j => '<option value="' + esc(j.id) + '">' + esc(j.jobTitle) + ' — ' + esc(j.companyName) + '</option>').join('')
+        : '<option value="">Aucune offre acceptée pour le moment</option>';
+      if (previous && eligible.some(j => j.id === previous)) select.value = previous;
+      const wanted = select.value;
+      if (!wanted) { $('tpList').innerHTML = ''; tpLoaded = ''; return; }
+      if (wanted !== tpLoaded) loadTalents(wanted);
+    }
+    let tpLoaded = '';
+
+    function talentCard(t) {
+      const matched = (t.matchedSkills || []).map(s => '<span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[11px] font-mono">' + esc(s) + '</span>').join('');
+      const missing = (t.missingSkills || []).map(s => '<span class="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded text-[11px] font-mono">' + esc(s) + '</span>').join('');
+      const badges = (t.verifiedBadges || []).map(b => '<span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px]">' + esc(b) + '</span>').join('');
+      let action;
+      if (t.applicationStatus) action = pill('A déjà postulé', 'bg-blue-50 text-blue-700 border-blue-200');
+      else if (t.invited) action = pill('Invitation envoyée', 'bg-slate-100 text-slate-600 border-slate-200');
+      else action = '<button type="button" data-invite="' + esc(t.candidateId) + '" class="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-500">Inviter à postuler</button>';
+      return '<div class="card-clean p-5 flex flex-col md:flex-row md:items-center justify-between gap-4" data-talent="' + esc(t.candidateId) + '">' +
+        '<div class="flex items-start gap-4 min-w-0">' +
+          '<div class="w-11 h-11 shrink-0 rounded-xl bg-slate-900 text-white flex items-center justify-center text-sm font-bold">' + esc(initials(t.fullName)) + '</div>' +
+          '<div class="min-w-0">' +
+            '<div class="flex flex-wrap items-center gap-2"><h3 class="text-sm font-bold text-slate-900">' + esc(t.fullName) + '</h3>' +
+              '<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-mono font-bold">' + esc(t.totalXP) + ' XP &bull; Niv. ' + esc(t.level) + '</span></div>' +
+            '<div class="flex flex-wrap items-center gap-1.5 mt-2">' + (matched || '<span class="text-[11px] text-slate-400">Aucune compétence demandée</span>') + missing + '</div>' +
+            (badges ? '<div class="flex flex-wrap items-center gap-1.5 mt-2">' + badges + '</div>' : '') +
+          '</div></div>' +
+        '<div class="flex md:flex-col items-center md:items-end justify-between gap-3 shrink-0">' +
+          '<span class="px-2.5 py-1 rounded-full border text-xs font-mono font-bold ' + scoreChip(t.matchingScore) + '" title="Compétences validées en vert, à acquérir en orange">Compatibilité ' + esc(t.matchingScore) + ' %</span>' + action +
+        '</div></div>';
+    }
+    const scoreChip = s => s >= 80 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : s >= 50 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-red-50 text-red-700 border-red-200';
+
+    async function loadTalents(jobId) {
+      tpLoaded = jobId;
+      const box = $('tpList');
+      box.innerHTML = '<div class="card-clean p-6 text-center text-xs text-slate-500">Recherche des meilleurs profils…</div>';
+      try {
+        const pool = await jobApi('/api/jobs/' + encodeURIComponent(jobId) + '/talents');
+        if (tpLoaded !== jobId) return; // l'utilisateur a changé d'offre entre-temps
+        box.innerHTML = pool.talents.length
+          ? '<p class="text-[11px] text-slate-500">' + pool.talents.length + ' étudiant(s) proposé(s) sur ' + pool.examined + ' examiné(s) dans le classement.</p>' + pool.talents.map(talentCard).join('')
+          : '<div class="card-clean p-6 text-center text-xs text-slate-500">Aucun étudiant ne remplit encore les règles de cette offre (XP minimum atteinte et au moins une compétence validée).</div>';
+      } catch (err) {
+        if (tpLoaded === jobId) box.innerHTML = '<div class="card-clean p-6 text-center text-xs text-red-600">' + esc(err.message) + '</div>';
+      }
+    }
+
+    $('tpJob').addEventListener('change', () => { if ($('tpJob').value) loadTalents($('tpJob').value); else $('tpList').innerHTML = ''; });
+    $('tpList').addEventListener('click', async e => {
+      const btn = e.target.closest('[data-invite]');
+      if (!btn) return;
+      const jobId = $('tpJob').value;
+      const name = btn.closest('[data-talent]').querySelector('h3').textContent;
+      if (!confirm('Inviter ' + name + ' à postuler à cette offre ? Il recevra un e-mail.')) return;
+      btn.disabled = true;
+      try {
+        await jobApi('/api/jobs/' + encodeURIComponent(jobId) + '/talents/' + encodeURIComponent(btn.dataset.invite) + '/invite', { method: 'POST' });
+        toast(name + ' a reçu votre invitation par e-mail', true);
+        btn.replaceWith(Object.assign(document.createElement('span'), { className: 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-semibold', textContent: 'Invitation envoyée' }));
+      } catch (err) { toast(err.message, false); btn.disabled = false; }
+    });
+
+    async function loadJobs() {
+      try {
+        currentJobs = await jobApi(isAdmin ? '/api/jobs/review' : '/api/jobs/mine');
+        renderJobs();
+        fillTalentJobs();
+        // Candidatures de chaque offre acceptée (admin : toutes ; recruteur : les siennes)
+        await Promise.all(currentJobs.map(async j => {
+          if (isAdmin) await candidateName(j.recruiterId);
+          if (j.moderationStatus !== 'APPROVED') return;
+          try { appsByJob[j.id] = await jobApi('/api/jobs/' + encodeURIComponent(j.id) + '/applications'); }
+          catch (e) { appsByJob[j.id] = []; }
+        }));
+        renderJobs();
+        updateSummary();
+        lucide.createIcons();
+      } catch (err) {
+        $('jbList').innerHTML = '<div class="card-clean p-6 text-center text-xs text-red-600">' + esc(err.message) + '</div>';
+      }
+    }
+
+    // Statut actuel du candidat + les décisions possibles (l'étudiant est prévenu par e-mail de chaque décision)
+    const STATUS_PILL = {
+      UNDER_REVIEW: 'bg-slate-100 text-slate-700 border-slate-200', INTERVIEW: 'bg-blue-50 text-blue-700 border-blue-200',
+      ACCEPTED: 'bg-emerald-50 text-emerald-700 border-emerald-200', REJECTED: 'bg-red-50 text-red-700 border-red-200'
+    };
+    const decideBtn = (appId, status, label, classes) => '<button type="button" data-decide="' + status + '" data-app="' + esc(appId) +
+      '" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ' + classes + '">' + label + '</button>';
+    // Date d'entretien fixée : affichée sous le statut, avec « Modifier » et l'ajout à Google Calendar (voir calendar.js)
+    const fmtDateTime = iso => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' });
+    function interviewLine(a, jobId) {
+      if (!a.interviewAt) {
+        return a.status === 'INTERVIEW'
+          ? '<button type="button" data-reschedule="' + esc(a.id) + '" class="text-[11px] text-purple-600 hover:underline font-semibold">Fixer la date de l\'entretien</button>' : '';
+      }
+      const job = currentJobs.find(j => j.id === jobId);
+      const event = { title: 'Entretien : ' + (names[a.candidateId] || 'candidat') + (job ? ' (' + job.jobTitle + ')' : ''),
+        start: a.interviewAt, details: job ? 'Entretien pour l\'offre « ' + job.jobTitle + ' » (SkillQuest).' : '', location: a.interviewLocation || '' };
+      return '<div class="text-[11px] text-slate-600 leading-snug">' +
+        '<div class="font-semibold text-slate-800">' + esc(fmtDateTime(a.interviewAt)) + '</div>' +
+        (a.interviewLocation ? '<div>' + esc(a.interviewLocation) + '</div>' : '') +
+        '<div class="flex flex-wrap gap-x-3 mt-0.5">' +
+        '<a href="' + esc(GCal.link(event)) + '" target="_blank" rel="noopener" class="text-blue-600 hover:underline font-semibold">Ajouter à Google Calendar</a>' +
+        (a.status === 'INTERVIEW' ? '<button type="button" data-reschedule="' + esc(a.id) + '" class="text-purple-600 hover:underline font-semibold">Modifier</button>' : '') +
+        '</div></div>';
+    }
+    // Formulaire affiché à la place de la décision : date et lieu avant d'envoyer la convocation
+    function interviewForm(a) {
+      const soon = new Date(Date.now() + 86400000);
+      const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      const current = a.interviewAt ? local(new Date(a.interviewAt)) : local(new Date(soon.setHours(10, 0, 0, 0)));
+      return '<div data-ivform="' + esc(a.id) + '" class="flex flex-col gap-1.5 items-start bg-purple-50 border border-purple-200 rounded-lg p-2.5">' +
+        '<label class="text-[10px] font-semibold text-slate-600">Date et heure de l\'entretien' +
+        '<input type="datetime-local" data-ivat value="' + current + '" min="' + local(new Date()) + '" class="block mt-0.5 border border-slate-300 rounded-md px-2 py-1 text-xs bg-white"></label>' +
+        '<label class="text-[10px] font-semibold text-slate-600">Lieu ou lien de visio (facultatif)' +
+        '<input type="text" data-ivloc maxlength="200" value="' + esc(a.interviewLocation || '') + '" placeholder="Salle, adresse ou https://meet.google.com/…" class="block mt-0.5 w-56 border border-slate-300 rounded-md px-2 py-1 text-xs bg-white"></label>' +
+        '<div class="flex gap-1.5">' +
+        '<button type="button" data-ivsend="' + esc(a.id) + '" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-purple-600 hover:bg-purple-500 text-white border-purple-600">' + (a.status === 'INTERVIEW' ? 'Enregistrer' : 'Convoquer') + '</button>' +
+        '<button type="button" data-ivcancel class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-white text-slate-600 border-slate-300">Annuler</button></div></div>';
+    }
+    function decisionCell(a, jobId) {
+      if (a.status === 'WITHDRAWN') return pill('Retirée par le candidat', 'bg-slate-100 text-slate-600 border-slate-200');
+      const interview = decideBtn(a.id, 'INTERVIEW', 'Convoquer à un entretien', 'bg-purple-600 hover:bg-purple-500 text-white border-purple-600');
+      const acceptBtn = decideBtn(a.id, 'ACCEPTED', 'Accepter', accept);
+      const reject = decideBtn(a.id, 'REJECTED', 'Refuser', danger);
+      const review = decideBtn(a.id, 'UNDER_REVIEW', 'Remettre en examen', neutral);
+      const choices = a.status === 'UNDER_REVIEW' ? interview + reject : a.status === 'INTERVIEW' ? acceptBtn + reject : review;
+      return '<div class="flex flex-col gap-1.5 items-start">' + pill(esc(STATUSES[a.status] || a.status), STATUS_PILL[a.status] || STATUS_PILL.UNDER_REVIEW) +
+        interviewLine(a, jobId) + '<div class="flex flex-wrap gap-1.5">' + choices + '</div></div>';
+    }
+
+    async function toggleApps(jobId, forceOpen) {
+      const card = document.querySelector('[data-job="' + CSS.escape(jobId) + '"]');
+      if (!card) return;
+      const box = card.querySelector('[data-appbox]');
+      if (!forceOpen && !box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      box.innerHTML = '<div class="text-xs text-slate-500">Chargement des candidatures…</div>';
+      try {
+        const apps = await jobApi('/api/jobs/' + encodeURIComponent(jobId) + '/applications');
+        appsByJob[jobId] = apps;
+        await Promise.all(apps.map(a => candidateName(a.candidateId)));
+        if (!apps.length) { box.innerHTML = '<div class="text-xs text-slate-500">Aucune candidature reçue pour cette offre pour le moment.</div>'; return; }
+        box.innerHTML = `
+          <div class="overflow-x-auto"><table class="w-full text-xs">
+            <thead><tr class="text-left text-[10px] uppercase tracking-wide text-slate-400">
+              <th class="py-2 pr-3 font-semibold">Candidat</th><th class="py-2 pr-3 font-semibold">XP</th>
+              <th class="py-2 pr-3 font-semibold">Badges validés</th><th class="py-2 pr-3 font-semibold">Compatibilité</th>
+              <th class="py-2 pr-3 font-semibold">Reçue le</th><th class="py-2 font-semibold">Statut</th></tr></thead>
+            <tbody>${apps.map(a => `
+              <tr class="border-t border-slate-100 align-top">
+                <td class="py-2.5 pr-3 font-semibold text-slate-900">${esc(names[a.candidateId])}</td>
+                <td class="py-2.5 pr-3 font-mono">${esc(a.verifiedCandidateXP)}</td>
+                <td class="py-2.5 pr-3"><div class="flex flex-wrap gap-1">${(a.verifiedBadges || []).map(chip).join('') || '<span class="text-slate-400">—</span>'}</div></td>
+                <td class="py-2.5 pr-3 font-mono font-bold ${scoreClass(a.matchingScore)}">${esc(a.matchingScore)} %</td>
+                <td class="py-2.5 pr-3 text-slate-500">${fmtDate(a.appliedAt)}</td>
+                <td class="py-2.5" data-decision="${esc(a.id)}">${decisionCell(a, jobId)}</td>
+              </tr>`).join('')}</tbody></table></div>`;
+      } catch (err) { box.innerHTML = '<div class="text-xs text-red-600">' + esc(err.message) + '</div>'; }
+    }
+
+    $('jbList').addEventListener('click', async e => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const jobId = btn.closest('[data-job]').dataset.job;
+      const action = btn.dataset.action;
+      const call = async (suffix, options, message) => {
+        btn.disabled = true;
+        try { await jobApi('/api/jobs/' + encodeURIComponent(jobId) + suffix, options); toast(message, true); loadJobs(); }
+        catch (err) { toast(err.message, false); btn.disabled = false; }
+      };
+      if (action === 'apps') toggleApps(jobId);
+      if (action === 'map') { openMaps.has(jobId) ? hideMap(jobId) : showMap(jobId); return; }
+      if (action === 'edit') { const job = currentJobs.find(j => j.id === jobId); if (job) startEdit(job); }
+      if (action === 'approve') call('/approve', { method: 'PATCH' }, 'Offre acceptée et publiée');
+      if (action === 'reject') {
+        const reason = prompt('Motif du refus (facultatif, visible par le recruteur) :', '');
+        if (reason !== null) call('/reject', { method: 'PATCH', body: { reason: reason } }, 'Offre refusée');
+      }
+      if (action === 'reopen') call('/reopen', { method: 'PATCH' }, 'Offre rouverte');
+      if (action === 'close' && confirm('Fermer cette offre ? Elle n\'acceptera plus de candidatures.')) call('/close', { method: 'PATCH' }, 'Offre fermée');
+    });
+
+    // Convocation : le formulaire date + lieu remplace les boutons de la ligne, puis le statut INTERVIEW part avec la date
+    function openInterviewForm(jobId, appId) {
+      const a = (appsByJob[jobId] || []).find(x => x.id === appId);
+      const cell = document.querySelector('[data-decision="' + CSS.escape(appId) + '"]');
+      if (a && cell) cell.innerHTML = interviewForm(a);
+    }
+    $('jbList').addEventListener('click', async e => {
+      const reschedule = e.target.closest('[data-reschedule]');
+      if (reschedule) { openInterviewForm(reschedule.closest('[data-job]').dataset.job, reschedule.dataset.reschedule); return; }
+      const cancel = e.target.closest('[data-ivcancel]');
+      if (cancel) { const jobId = cancel.closest('[data-job]').dataset.job; toggleApps(jobId, true); return; }
+      const send = e.target.closest('[data-ivsend]');
+      if (!send) return;
+      const form = send.closest('[data-ivform]');
+      const jobId = send.closest('[data-job]').dataset.job;
+      const when = form.querySelector('[data-ivat]').value;
+      const where = form.querySelector('[data-ivloc]').value.trim();
+      if (!when || Number.isNaN(new Date(when).getTime())) { toast('Choisissez la date et l\'heure de l\'entretien', false); return; }
+      if (new Date(when).getTime() <= Date.now()) { toast('La date de l\'entretien doit être dans le futur', false); return; }
+      const a = (appsByJob[jobId] || []).find(x => x.id === send.dataset.ivsend);
+      const name = names[a && a.candidateId] || 'le candidat';
+      send.disabled = true;
+      try {
+        await jobApi('/api/jobs/' + encodeURIComponent(jobId) + '/applications/' + encodeURIComponent(send.dataset.ivsend) + '/status',
+          { method: 'PATCH', body: { status: 'INTERVIEW', interviewAt: new Date(when).toISOString(), interviewLocation: where } });
+        toast(name + ' est convoqué le ' + fmtDateTime(new Date(when).toISOString()) + ' (e-mail avec lien Google Calendar envoyé)', true);
+        await toggleApps(jobId, true);
+        updateSummary();
+      } catch (err) { toast(err.message, false); send.disabled = false; }
+    });
+
+    // Décision sur un candidat : convoquer à un entretien, accepter, refuser ou remettre en examen
+    $('jbList').addEventListener('click', async e => {
+      const btn = e.target.closest('[data-decide]');
+      if (!btn) return;
+      const jobId = btn.closest('[data-job]').dataset.job;
+      const status = btn.dataset.decide;
+      const name = names[(appsByJob[jobId] || []).find(x => x.id === btn.dataset.app)?.candidateId] || 'ce candidat';
+      if (status === 'INTERVIEW') { openInterviewForm(jobId, btn.dataset.app); return; } // date et lieu d'abord
+      if (status === 'REJECTED' && !confirm('Refuser la candidature de ' + name + ' ? Il sera prévenu par e-mail.')) return;
+      if (status === 'ACCEPTED' && !confirm('Accepter la candidature de ' + name + ' ? Il sera prévenu par e-mail.')) return;
+      btn.disabled = true;
+      try {
+        await jobApi('/api/jobs/' + encodeURIComponent(jobId) + '/applications/' + encodeURIComponent(btn.dataset.app) + '/status',
+          { method: 'PATCH', body: { status: status } });
+        toast({ INTERVIEW: name + ' est convoqué à un entretien (e-mail envoyé)', ACCEPTED: 'Candidature acceptée (e-mail envoyé)',
+          REJECTED: 'Candidature refusée (e-mail envoyé)', UNDER_REVIEW: 'Candidature remise en examen' }[status], true);
+        await toggleApps(jobId, true);
+        updateSummary();
+      } catch (err) { toast(err.message, false); btn.disabled = false; }
+    });
+
+    // ---- Onglets « Demandes » / « Offres » / « Statistiques » (administrateur) ----
+    const tabClass = active => 'px-4 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors ' +
+      (active ? 'text-purple-700 border-purple-600' : 'text-slate-500 border-transparent hover:text-slate-800');
+    function showTab(tab) {
+      if (!isAdmin) tab = 'offers';
+      activeTab = tab;
+      const stats = tab === 'stats';
+      $('jbPaneOffers').classList.toggle('hidden', stats);
+      $('jbPaneStats').classList.toggle('hidden', !stats);
+      $('jbHeader').classList.toggle('hidden', stats);
+      $('jbStatsGrid').classList.toggle('hidden', stats || !isAdmin);
+      [['jbTabRequests', 'requests'], ['jbTabOffers', 'offers'], ['jbTabStats', 'stats']].forEach(pair => {
+        $(pair[0]).className = tabClass(tab === pair[1]);
+        $(pair[0]).setAttribute('aria-selected', String(tab === pair[1]));
+      });
+      if (stats) loadOverview(); else renderJobs();
+    }
+    window.jobBoardShowTab = showTab; // utilisé par le lien « Statistiques » du menu (modules-bar.js)
+    $('jbTabRequests').addEventListener('click', () => showTab('requests'));
+    $('jbTabOffers').addEventListener('click', () => showTab('offers'));
+    $('jbTabStats').addEventListener('click', () => showTab('stats'));
+
+    // Barre de comparaison utilisée par les statistiques
+    function bar(label, value, max, colorClass) {
+      const pct = max > 0 ? Math.round(value * 100 / max) : 0;
+      return '<div class="flex items-center gap-3 text-xs"><span class="w-44 shrink-0 text-slate-600">' + esc(label) + '</span>' +
+        '<div class="flex-1 bg-slate-100 rounded-full h-2.5 overflow-hidden"><div class="h-2.5 rounded-full ' + colorClass + '" style="width:' + pct + '%"></div></div>' +
+        '<span class="w-8 text-right font-mono font-bold text-slate-900">' + value + '</span></div>';
+    }
+
+    // ---- Statistiques de toute la plateforme : offres les plus recrutées ----
+    async function loadOverview() {
+      try {
+        renderOverview(await jobApi('/api/jobs/stats/overview'));
+      } catch (err) {
+        $('jbMarketKpis').innerHTML = '<div class="card-clean p-5 text-xs text-red-600 col-span-2 md:col-span-4">' + esc(err.message) + '</div>';
+      }
+    }
+
+    function kpi(label, value, sub, color) {
+      return '<div class="card-clean p-5"><div class="text-xs font-medium text-slate-500 mb-2">' + label + '</div>' +
+        '<div class="text-2xl font-extrabold font-mono ' + color + '">' + value + '</div>' +
+        '<div class="text-[11px] text-slate-500 font-medium mt-1">' + sub + '</div></div>';
+    }
+
+    function renderOverview(o) {
+      const rate = o.recruitmentRate === null || o.recruitmentRate === undefined ? '—' : o.recruitmentRate + ' %';
+      $('jbMarketKpis').innerHTML =
+        kpi('Offres publiées', o.totalJobs, o.openJobs + ' ouverte(s)', 'text-slate-900') +
+        kpi('Candidatures', o.totalApplications, 'retirées exclues', 'text-slate-900') +
+        kpi('Candidats recrutés', o.totalRecruited, 'candidatures acceptées', 'text-purple-700') +
+        kpi('Taux de recrutement', rate, o.averageMatchingScore === null || o.averageMatchingScore === undefined ? 'aucune candidature' : 'compatibilité moyenne ' + o.averageMatchingScore + ' %', 'text-emerald-600');
+
+      const top = o.topRecruitedJobs || [];
+      const maxRecruited = top.reduce((m, j) => Math.max(m, j.recruited), 0);
+      $('jbTopRecruited').innerHTML = top.length ? `
+        <table class="w-full text-xs">
+          <thead><tr class="text-left text-[10px] uppercase tracking-wide text-slate-400">
+            <th class="py-2 pr-3 font-semibold">#</th><th class="py-2 pr-3 font-semibold">Offre</th>
+            <th class="py-2 pr-3 font-semibold" style="min-width:180px">Recrutés</th><th class="py-2 pr-3 font-semibold">Candidatures</th>
+            <th class="py-2 pr-3 font-semibold">Retenus</th><th class="py-2 font-semibold">Compatibilité moyenne</th></tr></thead>
+          <tbody>${top.map((j, i) => `
+            <tr class="border-t border-slate-100">
+              <td class="py-2.5 pr-3 font-mono font-bold ${i === 0 && j.recruited > 0 ? 'text-amber-500' : 'text-slate-400'}">${i + 1}</td>
+              <td class="py-2.5 pr-3"><div class="font-semibold text-slate-900">${esc(j.jobTitle)}</div>
+                <div class="text-[11px] text-slate-500">${esc(j.companyName)} ${j.open ? '' : '&bull; fermée'}</div></td>
+              <td class="py-2.5 pr-3"><div class="flex items-center gap-2"><div class="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
+                <div class="h-2 rounded-full bg-purple-500" style="width:${maxRecruited > 0 ? Math.round(j.recruited * 100 / maxRecruited) : 0}%"></div></div>
+                <span class="w-6 text-right font-mono font-bold text-slate-900">${j.recruited}</span></div></td>
+              <td class="py-2.5 pr-3 font-mono">${j.applications}</td>
+              <td class="py-2.5 pr-3 font-mono">${j.shortlisted}</td>
+              <td class="py-2.5 font-mono font-bold ${scoreClass(j.averageMatchingScore)}">${j.averageMatchingScore === null || j.averageMatchingScore === undefined ? '—' : j.averageMatchingScore + ' %'}</td>
+            </tr>`).join('')}</tbody></table>`
+        : '<div class="text-xs text-slate-500">Aucune candidature sur la plateforme pour le moment : le classement apparaîtra dès que des étudiants postuleront.</div>';
+
+      const companies = o.topCompanies || [];
+      const maxCompany = companies.reduce((m, c) => Math.max(m, c.recruited), 0);
+      $('jbTopCompanies').innerHTML = companies.length
+        ? companies.map(c => bar(c.companyName + ' · ' + c.jobs + ' offre' + (c.jobs > 1 ? 's' : ''), c.recruited, maxCompany, 'bg-purple-500')).join('')
+        : '<div class="text-xs text-slate-500">Aucune entreprise n\'a encore reçu de candidature.</div>';
+
+      const skills = o.topSkills || [];
+      $('jbMarketSkills').innerHTML = skills.length
+        ? skills.map(k => '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold">' + esc(k.skill) + ' <span class="ml-1 font-mono text-purple-700">&times;' + k.jobs + '</span></span>').join('')
+        : '<div class="text-xs text-slate-500">Aucune offre ouverte pour le moment.</div>';
+    }
+
+    // ---- Publication et modification d'une offre ----
+    const form = $('jbForm');
+    let editingId = null;
+
+    const addTitle = () => isAdmin ? 'Publier une offre' : 'Proposer une offre';
+    const addLabel = () => isAdmin ? 'Publier l\'offre' : 'Envoyer à l\'administrateur';
+
+    function resetForm() {
+      editingId = null;
+      form.reset();
+      $('jbFormTitle').textContent = addTitle();
+      $('jbSubmit').textContent = addLabel();
+      form.classList.add('hidden');
+    }
+
+    function startEdit(job) {
+      editingId = job.id;
+      $('jbTitle').value = job.jobTitle;
+      $('jbCompany').value = job.companyName;
+      $('jbLocation').value = job.location;
+      $('jbContract').value = job.contractType || 'CDI';
+      $('jbWorkMode').value = job.workMode || 'ON_SITE';
+      $('jbXp').value = job.minimumRequiredXP || 0;
+      $('jbSkills').value = (job.requiredSkills || []).join(', ');
+      $('jbDeadline').value = job.applicationDeadline || '';
+      $('jbDescription').value = job.description;
+      $('jbFormTitle').textContent = 'Modifier l\'offre';
+      $('jbSubmit').textContent = 'Enregistrer les modifications';
+      form.classList.remove('hidden');
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('jbTitle').focus();
+    }
+
+    $('jbToggleForm').addEventListener('click', () => {
+      if (activeTab === 'stats') showTab('offers');
+      if (!form.classList.contains('hidden') && !editingId) { form.classList.add('hidden'); return; }
+      resetForm();
+      form.classList.remove('hidden');
+      $('jbTitle').focus();
+    });
+    $('jbCancel').addEventListener('click', resetForm);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const btn = $('jbSubmit'); btn.disabled = true;
+      const payload = {
+        title: $('jbTitle').value.trim(), companyName: $('jbCompany').value.trim(), location: $('jbLocation').value.trim(),
+        contractType: $('jbContract').value, workMode: $('jbWorkMode').value, minimumXP: Number($('jbXp').value || 0), description: $('jbDescription').value.trim(),
+        requiredSkills: $('jbSkills').value.split(',').map(s => s.trim()).filter(Boolean),
+        applicationDeadline: $('jbDeadline').value || null
+      };
+      try {
+        if (editingId) {
+          await jobApi('/api/jobs/' + encodeURIComponent(editingId), { method: 'PUT', body: payload });
+          toast('Offre modifiée', true);
+        } else {
+          await jobApi('/api/jobs', { method: 'POST', body: payload });
+          toast(isAdmin ? 'Offre publiée' : 'Offre envoyée : en attente de validation par l\'administrateur', true);
+        }
+        resetForm();
+        loadJobs();
+      } catch (err) { toast(err.message, false); }
+      finally { btn.disabled = false; }
+    });
+
+    // ---- Mise en place selon le rôle ----
+    $('jbDeadline').min = todayIso(); // on ne peut pas choisir un jour déjà passé
+    resetForm();
+    if (isAdmin) {
+      $('portalBadge').innerHTML = 'ADMINISTRATION &bull; ADMIN';
+      $('verifiedLabel').textContent = 'Administrateur';
+      $('jbHeading').textContent = 'Gestion des offres';
+      $('jbSubheading').textContent = 'Acceptez ou refusez les offres des recruteurs, puis suivez les candidatures.';
+      $('jbToggleLabel').textContent = 'Publier une offre';
+      $('jbTabs').classList.remove('hidden');
+      $('jbTabs').classList.add('flex');
+      showTab('requests');
+    } else {
+      // Les statistiques sont réservées à l'administrateur : le lien du menu disparaît
+      document.querySelectorAll('header nav a[href="#analytics"]').forEach(a => a.remove());
+    }
+    if (localStorage.getItem('skillquest_token')) loadJobs();
+  })();
+  </script>
+  <script src="calendar.js"></script>
+  <script src="job-map.js"></script>
+  <script src="modules-bar.js"></script>
 </body>
 </html>

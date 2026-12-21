@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="JobBoardServiceApplication-instance" type="Application" factoryName="Application">
+    <envs>
+      <!-- MongoDB locale sans authentification -->
+      <env name="MONGODB_URI" value="mongodb://localhost:27017/skillquest_jobs" />
+    </envs>
+    <option name="MAIN_CLASS_NAME" value="com.skillquest.jobboard.JobBoardServiceApplication" />
+    <module name="job-board-service" />
+    <option name="VM_PARAMETERS" value="-Dserver.port=8091" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

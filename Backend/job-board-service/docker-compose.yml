@@ -1,0 +1,25 @@
+# Infrastructure locale pour job-board-service : MongoDB 6.0 + RabbitMQ (avec interface web).
+#   docker compose up -d
+# Si le docker-compose de gamification-service tourne déjà, il expose aussi RabbitMQ sur 5672 :
+# ne démarrer qu'un seul RabbitMQ (ici : docker compose up -d mongodb).
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: skillquest-jobs-db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: rootpassword
+    ports:
+      - "27017:27017"
+    volumes:
+      - jobs-mongodata:/data/db
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: skillquest-rabbitmq
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # Interface web : http://localhost:15672 (guest / guest)
+
+volumes:
+  jobs-mongodata:

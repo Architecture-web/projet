@@ -8,6 +8,39 @@ Ce microservice assure la diffusion d'alertes instantanées dans le navigateur v
 - **Bases de données :** **Redis 7** (sessions WebSockets actives en mémoire) + **MongoDB 6.0** (`skillquest_notifications`)
 - **Justification du choix :** Redis permet d'identifier en une fraction de milliseconde si l'utilisateur est connecté et de router le message vers la bonne instance de socket. MongoDB assure la persistance pérenne de l'historique des notifications avec horodatage et état lu / non lu.
 
+### 🚧 État d'avancement
+
+- **Technologie :** Node.js 24 (non Spring Boot, comme demandé pour ce service commun) : Express (API), `amqplib` (RabbitMQ), `nodemailer` (e-mails), pilote `mongodb`.
+- **Déjà développé et testé :**
+  - consommation de `JobMatchFoundEvent` (émis par `job-board-service` pour chaque étudiant qui remplit les règles de recrutement d'une nouvelle offre) et **envoi de l'e-mail** correspondant ;
+  - historique des notifications dans MongoDB (`skillquest_notifications`), **sans doublon** même si RabbitMQ livre deux fois le même événement (index unique sur `eventId`) ;
+  - publication de `NotificationDispatchedEvent` après chaque e-mail envoyé ;
+  - `GET /api/notifications` et `PUT /api/notifications/{id}/read`, protégés par le JWT de `auth-service`.
+- **Pas encore développé :** WebSocket et Redis (alertes en direct), consommation de `CodeSolutionPassedEvent`, `BadgeUnlockedEvent` et `JobApplicationSubmittedEvent`, route `POST /api/notifications/direct-email`.
+- **Lancer :** `npm install` puis `npm start` (MongoDB, RabbitMQ et un serveur SMTP requis). **Tester :** `npm test` (74 tests, sans MongoDB ni RabbitMQ).
+- **E-mails en local :** sans configuration, les e-mails vont vers un serveur SMTP de développement local (ils sont enregistrés dans un fichier, aucun e-mail réel ne part).
+- **Envoyer de vrais e-mails :** copier `.env.example` en `.env` (ignoré par git, vos identifiants ne sont jamais publiés), renseigner `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` et `MAIL_FROM`, puis vérifier avec `npm run test-mail -- adresse@exemple.com` **avant** de publier une offre. Le port 465 ouvre une connexion SSL/TLS, les autres ports exigent STARTTLS : l'identifiant et le mot de passe ne circulent jamais en clair. Avec Gmail : validation en 2 étapes, puis « mot de passe d'application » (`SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`). Mailtrap (`smtp.mailtrap.io`) sert aux tests de préproduction : il capture les e-mails dans une boîte de test et ne les livre pas.
+
+### Événement consommé : `JobMatchFoundEvent`
+- **Routing key :** `job.match.found`, queue `notification.job_match.queue`, exchange `skillquest.events`.
+- **Qui le publie :** `job-board-service`, un événement par étudiant éligible, quand un recruteur publie une offre. Il contient tout ce qu'il faut pour écrire l'e-mail (offre, entreprise, lieu, contrat, compétences, XP minimum, nom et e-mail de l'étudiant, score de compatibilité).
+- **Effet :** e-mail « Nouvelle offre pour vous : {titre} chez {entreprise} » avec un bouton vers la page des offres, plus une notification `NEW_JOB_MATCH` dans l'historique de l'étudiant.
+- **Un événement inexploitable** (champ manquant, e-mail invalide) est écarté et journalisé sans bloquer la file. **Si l'e-mail ne part pas** (SMTP en panne), l'échec est enregistré (`email.status = FAILED`).
+
+### Événement consommé : `JobApplicationStatusChangedEvent`
+- **Routing key :** `job.application.status_changed`, queue `notification.application_status.queue`, exchange `skillquest.events`.
+- **Qui le publie :** `job-board-service`, quand le recruteur change le statut d'une candidature (il y joint l'e-mail et le nom du candidat) ou quand l'étudiant la retire.
+- **Effet :** e-mail à l'étudiant selon la décision, plus une notification `APPLICATION_STATUS` dans son historique :
+  - `INTERVIEW` : « Vous êtes retenu pour un entretien » ; quand le recruteur a fixé une date, l'e-mail la donne (heure de Tunis), indique le lieu ou le lien de visio et propose un bouton **Ajouter à Google Calendar** (lien « TEMPLATE » pré-rempli, sans clé API). Si l'entretien est déplacé, un nouvel e-mail « Entretien déplacé » part ;
+  - `ACCEPTED` : « Félicitations, votre candidature est acceptée » ;
+  - `REJECTED` : « Votre candidature n'a pas été retenue ».
+- **Ignorés (rien n'est envoyé ni enregistré) :** retrait par l'étudiant, retour à « en cours d'examen », adresse du candidat absente. Un même événement n'envoie jamais deux e-mails.
+
+### Événement consommé : `JobTalentInvitedEvent`
+- **Routing key :** `job.talent.invited`, queue `notification.talent_invited.queue`, exchange `skillquest.events`.
+- **Qui le publie :** `job-board-service`, quand un recruteur invite un étudiant de son vivier de talents à postuler (une seule fois par offre et par étudiant). L'événement contient l'offre et l'adresse de l'étudiant : le recruteur ne la voit jamais.
+- **Effet :** e-mail « {entreprise} vous invite à postuler : {titre} » (l'e-mail précise que l'invitation n'engage à rien), plus une notification `TALENT_INVITATION` dans l'historique de l'étudiant. Même traitement que les autres événements : jamais deux e-mails pour un même événement, adresses de test ignorées avec un vrai SMTP.
+
 ---
 
 ## 📐 2. Conception & Diagramme de Classes

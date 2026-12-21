@@ -63,7 +63,7 @@
         <a href="#parcours" class="hover:text-slate-900 text-slate-900 font-semibold transition-colors">Mes Cours</a>
         <a href="#sandbox" class="hover:text-slate-900 transition-colors">Sandbox de Test</a>
         <a href="#certifications" class="hover:text-slate-900 transition-colors">Certifications</a>
-        <a href="#recruteurs" class="hover:text-slate-900 transition-colors">Matchs Entreprises</a>
+        <a href="#offres-emploi" class="hover:text-slate-900 transition-colors">Matchs Entreprises</a>
       </nav>
 
       <!-- User Profile Header -->
@@ -357,6 +357,66 @@
 
     </div>
 
+    <!-- OFFRES D'EMPLOI : module Job Board & Recruitment (job-board-service, port 8085) -->
+    <div class="space-y-4" id="offres-emploi" data-view="jobs">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 flex items-center space-x-2">
+            <i data-lucide="briefcase" class="w-5 h-5 text-slate-700"></i>
+            <span>Offres d'emploi &amp; stages</span>
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Les offres qui correspondent à vos badges et à votre XP, avec un score de compatibilité</p>
+        </div>
+        <div class="flex items-center space-x-2 bg-slate-100 p-1 rounded-lg text-xs font-medium">
+          <button type="button" id="jsTabMatched" class="px-3 py-1.5 rounded-md bg-white shadow-sm font-semibold text-slate-900">Pour moi</button>
+          <button type="button" id="jsTabAll" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900">Toutes les offres</button>
+          <button type="button" id="jsTabMine" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900">Mes candidatures</button>
+        </div>
+      </div>
+
+      <form id="jsFilters" class="card-clean p-4 hidden grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+        <label class="block text-xs font-semibold text-slate-700">Recherche
+          <input id="jsQ" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="titre, entreprise…">
+        </label>
+        <label class="block text-xs font-semibold text-slate-700">Compétence
+          <input id="jsSkill" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="ex. Java">
+        </label>
+        <label class="block text-xs font-semibold text-slate-700">Ville
+          <input id="jsLocation" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="ex. Tunis">
+        </label>
+        <label class="block text-xs font-semibold text-slate-700">Type de contrat
+          <select id="jsContract" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">Tous les contrats</option>
+            <option value="INTERNSHIP">Stage</option><option value="PFE">PFE</option><option value="APPRENTICESHIP">Alternance</option>
+            <option value="CDI">CDI</option><option value="CDD">CDD</option><option value="FREELANCE">Freelance</option>
+          </select>
+        </label>
+        <label class="block text-xs font-semibold text-slate-700">Mode de travail
+          <select id="jsWorkMode" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-normal bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">Tous les modes</option>
+            <option value="ON_SITE">Sur place</option><option value="HYBRID">Hybride</option><option value="REMOTE">Télétravail</option>
+          </select>
+        </label>
+        <div class="flex items-center gap-2">
+          <button type="submit" class="flex-1 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors">Rechercher</button>
+          <button type="button" id="jsReset" class="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-colors">Réinitialiser</button>
+        </div>
+      </form>
+
+      <div id="jsMineSummary" class="hidden grid grid-cols-2 md:grid-cols-4 gap-4"></div>
+      <div id="jsMineFilter" class="hidden flex flex-wrap items-center gap-2 text-xs"></div>
+
+      <div id="jsMapBar" class="flex items-center justify-between gap-3 text-xs">
+        <span id="jsMapInfo" class="text-slate-500"></span>
+        <button type="button" id="jsMapToggle" class="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg font-semibold transition-colors">Voir les offres sur la carte</button>
+      </div>
+      <div id="jsMap" class="hidden h-80 rounded-xl overflow-hidden border border-slate-200 z-0"></div>
+
+      <div id="jsList" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card-clean p-6 text-center text-xs text-slate-500 md:col-span-2">Chargement des offres…</div>
+      </div>
+    </div>
+
   </main>
 
   <script>
@@ -377,6 +437,15 @@
         window.location.replace("index.html");
         return false;
       }
+      // Un recruteur ou un administrateur n'a rien à faire ici (les routes étudiant lui répondent 403) :
+      // on l'envoie vers son propre espace
+      try {
+        const roles = JSON.parse(currentUser).roles || [];
+        if (!roles.includes('ROLE_STUDENT') && (roles.includes('ROLE_RECRUITER') || roles.includes('ROLE_ADMIN'))) {
+          window.location.replace("dashboard-recruiter.html");
+          return false;
+        }
+      } catch (e) { /* session illisible : la suite de la page la signale */ }
       return true;
     }
 
@@ -422,5 +491,430 @@
 
     lucide.createIcons();
   </script>
+
+  <!-- Module Job Board & Recruitment : offres recommandées et candidatures (job-board-service, port 8085) -->
+  <script>
+  (function () {
+    const JOB_API = 'http://localhost:8085';
+    const CONTRACTS = { CDI: 'CDI', CDD: 'CDD', INTERNSHIP: 'Stage', PFE: 'PFE', APPRENTICESHIP: 'Alternance', FREELANCE: 'Freelance' };
+    const WORK_MODES = { ON_SITE: 'Sur place', HYBRID: 'Hybride', REMOTE: 'Télétravail' };
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('fr-FR') : '';
+    let mode = 'matched';
+    const applied = new Set();
+
+    function toast(message, ok) {
+      let box = $('jsToast');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'jsToast';
+        box.className = 'fixed bottom-5 right-5 z-50 space-y-2';
+        document.body.appendChild(box);
+      }
+      const el = document.createElement('div');
+      el.className = 'px-4 py-2.5 rounded-lg text-xs font-semibold text-white shadow-lg max-w-sm ' + (ok ? 'bg-emerald-600' : 'bg-red-600');
+      el.textContent = message;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4500);
+    }
+
+    // Renouvellement automatique de la session (le token d'accès dure 15 minutes).
+    // Le refresh token est à usage unique côté auth-service : un seul renouvellement à la fois, même entre onglets.
+    const AUTH_API = 'http://localhost:8081';
+    let refreshing = null;
+    function refreshSession(usedToken) {
+      const run = async () => {
+        if (localStorage.getItem('skillquest_token') !== usedToken) return; // déjà renouvelé par un autre appel ou onglet
+        const rt = localStorage.getItem('skillquest_refresh');
+        if (!rt) throw new Error('pas de refresh token');
+        const res = await fetch(AUTH_API + '/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
+        if (!res.ok) throw new Error('renouvellement refusé');
+        const d = await res.json();
+        localStorage.setItem('skillquest_token', d.accessToken);
+        if (d.refreshToken) localStorage.setItem('skillquest_refresh', d.refreshToken);
+      };
+      if (!refreshing) {
+        refreshing = (navigator.locks ? navigator.locks.request('skillquest-refresh', run) : run()).finally(() => { refreshing = null; });
+      }
+      return refreshing;
+    }
+    let expiredShown = false;
+    function sessionExpired() {
+      if (expiredShown) return;
+      expiredShown = true;
+      toast('Session expirée : vous allez être redirigé vers la connexion.', false);
+      setTimeout(() => { try { logout(); } catch (e) { window.location.replace('index.html'); } }, 2500);
+    }
+
+    async function jobApi(path, method, retried) {
+      const used = localStorage.getItem('skillquest_token');
+      let res;
+      try {
+        res = await fetch(JOB_API + path, { method: method || 'GET', headers: { 'Authorization': 'Bearer ' + used } });
+      } catch (e) {
+        throw new Error('Le module Job Board (port 8085) ne répond pas. Vérifiez qu\'il est démarré.');
+      }
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+      if (!res.ok) {
+        if (res.status === 401) {
+          if (!retried) {
+            try { await refreshSession(used); } catch (e) { sessionExpired(); throw new Error('Session expirée : reconnectez-vous.'); }
+            return jobApi(path, method, true);
+          }
+          sessionExpired();
+          throw new Error('Session expirée : reconnectez-vous.');
+        }
+        throw new Error((data && data.message) || ('Erreur ' + res.status));
+      }
+      return data;
+    }
+
+    const chip = s => '<span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">' + esc(s) + '</span>';
+    const scoreStyle = n => n >= 80 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : n >= 50 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-red-50 text-red-700 border-red-200';
+
+    // ---- Date limite de candidature (AAAA-MM-JJ) : affichage sans conversion de fuseau ----
+    const fmtDeadline = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
+    function deadlineChip(job) {
+      if (!job.applicationDeadline) return '';
+      const left = job.daysLeft;
+      const date = fmtDeadline(job.applicationDeadline);
+      if (left < 0) return '<span class="px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-[10px] font-semibold">Date limite dépassée (' + date + ')</span>';
+      const when = left === 0 ? 'dernier jour' : left === 1 ? 'demain' : 'encore ' + left + ' jours';
+      const tone = left <= 3 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-600 border-slate-200';
+      return '<span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + tone + '">Date limite : ' + date + ' &middot; ' + when + '</span>' + deadlineCalendarLink(job);
+    }
+
+    // « Ajouter à Google Calendar » : la date limite devient un événement sur la journée (voir calendar.js)
+    function deadlineCalendarLink(job) {
+      if (job.daysLeft < 0) return '';
+      const url = GCal.link({ title: 'Date limite : ' + job.jobTitle + ' chez ' + job.companyName, start: job.applicationDeadline, allDay: true,
+        details: 'Dernier jour pour postuler à « ' + job.jobTitle + ' » chez ' + job.companyName + ' sur SkillQuest.', location: job.location || '' });
+      return '<a href="' + esc(url) + '" target="_blank" rel="noopener" title="Ajouter la date limite à Google Calendar" ' +
+        'class="px-2 py-0.5 rounded-full border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 text-[10px] font-semibold">+ Google Calendar</a>';
+    }
+
+    // ---- « Que me manque-t-il ? » : compétences à acquérir et cours proposés par le service de cours ----
+    const LEVELS = { BEGINNER: 'Débutant', INTERMEDIATE: 'Intermédiaire', ADVANCED: 'Avancé' };
+    const duration = m => m == null ? '' : m >= 60 ? (Math.round(m / 6) / 10) + ' h' : m + ' min';
+    function courseLine(c) {
+      const meta = [LEVELS[c.difficulty] || c.difficulty, duration(c.totalDurationMinutes), c.modulesCount ? c.modulesCount + ' modules' : ''].filter(Boolean).join(' · ');
+      return '<li class="flex flex-wrap items-baseline gap-x-2"><span class="font-semibold text-slate-800">' + esc(c.title) + '</span>' +
+        (meta ? '<span class="text-slate-500">' + esc(meta) + '</span>' : '') + '</li>';
+    }
+    function gapHtml(g) {
+      const missing = g.missingSkills || [];
+      const xpLine = g.meetsMinimumXP ? 'XP : ' + g.currentXP + ' (minimum atteint)'
+        : 'XP : ' + g.currentXP + ' sur ' + g.requiredXP + ' exigés, il vous manque ' + (g.requiredXP - g.currentXP) + ' XP';
+      let h = '<div class="space-y-2.5"><div class="font-semibold text-slate-700">Compatibilité ' + esc(g.matchingScore) + ' % &middot; ' + esc(xpLine) + '</div>';
+      if ((g.matchedSkills || []).length) {
+        h += '<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500">Déjà validées :</span>' +
+          g.matchedSkills.map(s => '<span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[11px] font-mono">' + esc(s) + '</span>').join('') + '</div>';
+      }
+      if (!missing.length) {
+        h += '<div class="font-semibold text-emerald-700">Vous avez validé toutes les compétences demandées.</div>';
+      } else {
+        h += '<div class="font-semibold text-slate-700">À acquérir (' + missing.length + ') :</div>';
+        missing.forEach(m => {
+          h += '<div><span class="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded text-[11px] font-mono">' + esc(m.skill) + '</span>' +
+            ((m.courses || []).length ? '<ul class="mt-1.5 ml-1 space-y-1 list-disc list-inside">' + m.courses.map(courseLine).join('') + '</ul>'
+              : '<span class="ml-2 text-slate-500">' + (g.coursesAvailable ? 'aucun cours trouvé pour le moment' : '') + '</span>') + '</div>';
+        });
+        if (!g.coursesAvailable) h += '<p class="text-amber-700">Le catalogue de cours ne répond pas pour le moment : les compétences à acquérir sont affichées sans suggestion de cours.</p>';
+      }
+      return h + '</div>';
+    }
+    async function toggleGap(btn) {
+      const box = btn.closest('[data-job]').querySelector('[data-gapbox]');
+      if (!box.classList.contains('hidden')) { box.classList.add('hidden'); btn.textContent = 'Que me manque-t-il ?'; return; }
+      box.classList.remove('hidden');
+      box.innerHTML = '<span class="text-slate-500">Analyse de votre profil…</span>';
+      btn.textContent = 'Masquer';
+      try { box.innerHTML = gapHtml(await jobApi('/api/jobs/' + encodeURIComponent(btn.dataset.gap) + '/skill-gap')); }
+      catch (err) { box.innerHTML = '<span class="text-red-600">' + esc(err.message) + '</span>'; }
+    }
+
+    // ---- Carte (Leaflet + OpenStreetMap, voir job-map.js) : position de chaque offre calculée par le Job Board ----
+    const hasPosition = job => typeof job.latitude === 'number' && typeof job.longitude === 'number';
+    const toPoint = job => ({ lat: job.latitude, lon: job.longitude, title: job.jobTitle,
+      subtitle: job.companyName + ' • ' + job.location });
+    let shownJobs = [];
+    let allMapOpen = false;
+
+    async function toggleCardMap(btn) {
+      const job = shownJobs.find(j => j.id === btn.dataset.map);
+      const box = btn.closest('[data-job]').querySelector('[data-mapbox]');
+      if (!box.classList.contains('hidden')) { box.classList.add('hidden'); btn.textContent = 'Voir sur la carte'; return; }
+      box.classList.remove('hidden');
+      btn.textContent = 'Masquer la carte';
+      try { await JobMap.show(box, [toPoint(job)]); }
+      catch (err) { box.classList.add('hidden'); btn.textContent = 'Voir sur la carte'; toast(err.message, false); }
+    }
+
+    // Carte globale : toutes les offres affichées dans la liste, et seulement celles dont la position est connue
+    async function refreshAllMap() {
+      const bar = $('jsMapBar');
+      const withPosition = shownJobs.filter(hasPosition);
+      bar.classList.toggle('hidden', mode === 'mine');
+      if (mode === 'mine') { $('jsMap').classList.add('hidden'); return; }
+      $('jsMapInfo').textContent = shownJobs.length
+        ? withPosition.length + ' offre(s) sur ' + shownJobs.length + ' placée(s) sur la carte' : '';
+      $('jsMapToggle').textContent = allMapOpen ? 'Masquer la carte' : 'Voir les offres sur la carte';
+      $('jsMap').classList.toggle('hidden', !allMapOpen);
+      if (allMapOpen) {
+        try { await JobMap.show($('jsMap'), withPosition.map(toPoint)); }
+        catch (err) { allMapOpen = false; $('jsMap').classList.add('hidden'); $('jsMapToggle').textContent = 'Voir les offres sur la carte'; toast(err.message, false); }
+      }
+    }
+
+    function card(job, score, matched) {
+      const done = applied.has(job.id);
+      const expired = job.daysLeft != null && job.daysLeft < 0;
+      return `
+      <div class="card-clean p-5 flex flex-col justify-between gap-4" data-job="${esc(job.id)}">
+        <div>
+          <div class="flex items-start justify-between gap-3">
+            <h3 class="text-sm font-bold text-slate-900">${esc(job.jobTitle)}</h3>
+            ${score === undefined ? '' : '<span class="shrink-0 px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold ' + scoreStyle(score) + '" title="' + matched + ' compétence(s) validée(s)">Compatibilité ' + score + ' %</span>'}
+          </div>
+          <p class="text-xs text-slate-500 mt-1">${esc(job.companyName)} &bull; ${esc(job.location)} &bull; ${esc(CONTRACTS[job.contractType] || job.contractType)} &bull; ${esc(WORK_MODES[job.workMode] || WORK_MODES.ON_SITE)} &bull; publiée le ${fmtDate(job.postedAt)}</p>
+          <div class="flex flex-wrap items-center gap-1.5 mt-2.5">${(job.requiredSkills || []).map(chip).join('')}
+            <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-mono font-bold">XP min. ${esc(job.minimumRequiredXP)}</span>
+            ${deadlineChip(job)}</div>
+          <p class="text-xs text-slate-600 mt-2.5 leading-relaxed">${esc(job.description)}</p>
+          <div data-gapbox class="hidden mt-3 border border-slate-200 rounded-lg p-3 bg-slate-50 text-xs"></div>
+          <div data-mapbox class="hidden mt-3 h-48 rounded-lg overflow-hidden border border-slate-200 z-0"></div>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          ${hasPosition(job) ? '<button type="button" data-map="' + esc(job.id) + '" class="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-colors">Voir sur la carte</button>' : ''}
+          <button type="button" data-gap="${esc(job.id)}" class="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-colors">Que me manque-t-il ?</button>
+          <button type="button" data-apply="${esc(job.id)}" ${done || expired ? 'disabled' : ''} class="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-500">${done ? 'Candidature envoyée' : expired ? 'Offre expirée' : 'Postuler'}</button>
+        </div>
+      </div>`;
+    }
+
+    function empty(message) {
+      return '<div class="card-clean p-8 text-center text-xs text-slate-500 md:col-span-2">' + esc(message) + '</div>';
+    }
+
+    // « Pour moi » : les mêmes filtres que « Toutes les offres », appliqués ici sur la liste déjà recommandée
+    function passesFilters(job) {
+      const q = $('jsQ').value.trim().toLowerCase();
+      const skill = $('jsSkill').value.trim().toLowerCase();
+      const place = $('jsLocation').value.trim().toLowerCase();
+      if (q && !(job.jobTitle + ' ' + job.companyName + ' ' + job.description).toLowerCase().includes(q)) return false;
+      if (skill && !(job.requiredSkills || []).some(s => String(s).toLowerCase() === skill)) return false;
+      if (place && !String(job.location || '').toLowerCase().includes(place)) return false;
+      if ($('jsContract').value && job.contractType !== $('jsContract').value) return false;
+      if ($('jsWorkMode').value && (job.workMode || 'ON_SITE') !== $('jsWorkMode').value) return false;
+      return true;
+    }
+
+    async function load() {
+      const box = $('jsList');
+      box.innerHTML = empty('Chargement des offres…');
+      try {
+        if (mode === 'matched') {
+          const all = await jobApi('/api/jobs/matched');
+          const list = all.filter(m => passesFilters(m.job));
+          shownJobs = list.map(m => m.job);
+          box.innerHTML = list.length
+            ? list.map(m => card(m.job, m.matchingScore, m.matchedSkills)).join('')
+            : empty(all.length ? 'Aucune offre recommandée ne correspond à ces filtres.'
+              : 'Aucune offre recommandée pour le moment : gagnez de l\'XP et des badges pour débloquer des offres, ou parcourez toutes les offres.');
+        } else if (mode === 'mine') {
+          await loadMine(box);
+        } else {
+          const qs = new URLSearchParams({ size: 20 });
+          if ($('jsQ').value.trim()) qs.set('q', $('jsQ').value.trim());
+          if ($('jsSkill').value.trim()) qs.set('skill', $('jsSkill').value.trim());
+          if ($('jsLocation').value.trim()) qs.set('location', $('jsLocation').value.trim());
+          if ($('jsContract').value) qs.set('contractType', $('jsContract').value);
+          if ($('jsWorkMode').value) qs.set('workMode', $('jsWorkMode').value);
+          const page = await jobApi('/api/jobs?' + qs);
+          shownJobs = page.content;
+          box.innerHTML = page.content.length ? page.content.map(j => card(j)).join('') : empty('Aucune offre ne correspond à cette recherche.');
+        }
+        lucide.createIcons();
+        refreshAllMap();
+      } catch (err) { box.innerHTML = empty(err.message); }
+    }
+
+    // ---- Mes candidatures : état de chaque dossier, et retrait ----
+    const STATUS_STYLE = {
+      UNDER_REVIEW: ['En cours d\'examen', 'bg-slate-100 text-slate-700 border-slate-200'],
+      INTERVIEW: ['Entretien', 'bg-blue-50 text-blue-700 border-blue-200'],
+      ACCEPTED: ['Accepté', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+      REJECTED: ['Refusé', 'bg-red-50 text-red-700 border-red-200'],
+      WITHDRAWN: ['Retirée', 'bg-slate-100 text-slate-500 border-slate-200']
+    };
+
+    // Message qui accompagne chaque statut, pour que l'étudiant sache où en est son dossier
+    const STATUS_HINT = {
+      UNDER_REVIEW: 'Le recruteur examine votre dossier.',
+      INTERVIEW: 'Vous êtes retenu pour un entretien : le recruteur va vous contacter.',
+      ACCEPTED: 'Félicitations, votre candidature est acceptée !',
+      REJECTED: 'Le recruteur n\'a pas retenu votre candidature cette fois.',
+      WITHDRAWN: 'Vous avez retiré cette candidature.'
+    };
+
+    // Frise : Envoyée → Examen → Entretien → Décision (la candidature retirée n'en a pas)
+    function stepper(a) {
+      if (a.status === 'WITHDRAWN') return '';
+      const reached = { UNDER_REVIEW: 1, INTERVIEW: 2, ACCEPTED: 3, REJECTED: 3 }[a.status] || 0;
+      const last = a.status === 'ACCEPTED' ? 'Acceptée' : a.status === 'REJECTED' ? 'Refusée' : 'Décision';
+      const lastColor = a.status === 'REJECTED' ? 'bg-red-500' : 'bg-emerald-500';
+      return '<div class="grid grid-cols-4 gap-1.5 mt-3">' + ['Envoyée', 'Examen', 'Entretien', last].map(function (label, i) {
+        const on = i <= reached;
+        const color = !on ? 'bg-slate-200' : i === 3 ? lastColor : 'bg-blue-500';
+        return '<div><div class="h-1.5 rounded-full ' + color + '"></div><div class="text-[10px] mt-1 ' +
+          (on ? 'text-slate-700 font-semibold' : 'text-slate-400') + '">' + label + '</div></div>';
+      }).join('') + '</div>';
+    }
+
+    // Entretien fixé par le recruteur : date, lieu (lien cliquable si visio) et ajout à l'agenda (Google Calendar ou fichier .ics)
+    function interviewBox(a) {
+      if (!a.interviewAt || (a.status !== 'INTERVIEW' && a.status !== 'ACCEPTED')) return '';
+      const event = { title: 'Entretien ' + a.companyName + ' : ' + a.jobTitle, start: a.interviewAt, location: a.interviewLocation || '',
+        details: 'Entretien pour l\'offre « ' + a.jobTitle + ' » chez ' + a.companyName + ' (SkillQuest).' };
+      const when = new Date(a.interviewAt).toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' });
+      const place = a.interviewLocation
+        ? (/^https?:\/\//i.test(a.interviewLocation)
+          ? '<a href="' + esc(a.interviewLocation) + '" target="_blank" rel="noopener" class="text-blue-600 hover:underline break-all">' + esc(a.interviewLocation) + '</a>'
+          : esc(a.interviewLocation))
+        : '';
+      return '<div class="mt-2.5 border border-blue-200 bg-blue-50 rounded-lg p-3 text-xs">' +
+        '<div class="font-bold text-blue-900">Entretien : ' + esc(when) + '</div>' +
+        (place ? '<div class="text-slate-700 mt-0.5">Lieu ou lien : ' + place + '</div>' : '') +
+        '<div class="flex flex-wrap gap-2 mt-2">' +
+        '<a href="' + esc(GCal.link(event)) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-blue-700 hover:bg-blue-100 font-semibold">Ajouter à Google Calendar</a>' +
+        '<button type="button" data-ics="' + esc(a.applicationId) + '" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold">Télécharger (.ics)</button>' +
+        '</div></div>';
+    }
+
+    function mineCard(a) {
+      const st = STATUS_STYLE[a.status] || [a.status, 'bg-slate-100 text-slate-700 border-slate-200'];
+      const canWithdraw = a.status === 'UNDER_REVIEW' || a.status === 'INTERVIEW';
+      const kind = [CONTRACTS[a.contractType] || a.contractType, a.workMode ? WORK_MODES[a.workMode] : ''].filter(Boolean).join(' · ');
+      const changed = a.updatedAt && a.updatedAt !== a.appliedAt;
+      return `
+      <div class="card-clean p-5 flex flex-col justify-between gap-4" data-application="${esc(a.applicationId)}">
+        <div>
+          <div class="flex items-start justify-between gap-3">
+            <h3 class="text-sm font-bold text-slate-900">${esc(a.jobTitle)}</h3>
+            <span class="shrink-0 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${st[1]}">${esc(st[0])}</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">${esc(a.companyName)} &bull; ${esc(a.location)}${kind ? ' &bull; ' + esc(kind) : ''}</p>
+          <p class="text-xs text-slate-500 mt-0.5">Candidature du ${fmtDate(a.appliedAt)}${changed ? ' &bull; mise à jour le ' + fmtDate(a.updatedAt) : ''}</p>
+          ${stepper(a)}
+          <p class="text-xs text-slate-700 mt-2.5">${esc(STATUS_HINT[a.status] || '')}</p>
+          ${interviewBox(a)}
+          <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
+            <span class="px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold ${scoreStyle(a.matchingScore)}">Compatibilité ${esc(a.matchingScore)} %</span>
+            ${a.jobOpen ? '' : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-semibold">Offre fermée</span>'}
+          </div>
+        </div>
+        <div class="flex justify-end">
+          ${canWithdraw ? '<button type="button" data-withdraw="' + esc(a.applicationId) + '" class="px-3.5 py-1.5 bg-white hover:bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs font-semibold transition-colors">Retirer ma candidature</button>' : ''}
+        </div>
+      </div>`;
+    }
+
+    // Filtre par statut dans « Mes candidatures » (la liste est déjà chargée : on ne rappelle pas le serveur)
+    let mineList = [];
+    let mineFilter = 'ALL';
+    const MINE_FILTERS = [['ALL', 'Toutes'], ['UNDER_REVIEW', 'En cours d\'examen'], ['INTERVIEW', 'Entretien'],
+      ['ACCEPTED', 'Acceptées'], ['REJECTED', 'Refusées'], ['WITHDRAWN', 'Retirées']];
+
+    function renderMine() {
+      const count = s => mineList.filter(a => a.status === s).length;
+      const stat = (label, value, color) => '<div class="card-clean p-4"><div class="text-xs font-medium text-slate-500">' + label +
+        '</div><div class="text-2xl font-extrabold font-mono mt-1 ' + color + '">' + value + '</div></div>';
+      $('jsMineSummary').innerHTML = stat('Candidatures', mineList.length, 'text-slate-900') + stat('En cours d\'examen', count('UNDER_REVIEW'), 'text-slate-900') +
+        stat('Entretiens', count('INTERVIEW'), 'text-blue-600') + stat('Acceptées', count('ACCEPTED'), 'text-emerald-600');
+      $('jsMineFilter').innerHTML = mineList.length ? MINE_FILTERS.map(function (f) {
+        const n = f[0] === 'ALL' ? mineList.length : count(f[0]);
+        return '<button type="button" data-minefilter="' + f[0] + '" class="px-3 py-1.5 rounded-full border font-semibold transition-colors ' +
+          (mineFilter === f[0] ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50') + '">' + f[1] + ' (' + n + ')</button>';
+      }).join('') : '';
+      const shown = mineFilter === 'ALL' ? mineList : mineList.filter(a => a.status === mineFilter);
+      $('jsList').innerHTML = shown.length ? shown.map(mineCard).join('')
+        : empty(mineList.length ? 'Aucune candidature avec ce statut.'
+          : 'Vous n\'avez pas encore postulé. Consultez les offres recommandées ou toutes les offres pour envoyer votre première candidature.');
+    }
+
+    async function loadMine() {
+      mineList = await jobApi('/api/jobs/applications/mine');
+      renderMine();
+    }
+
+    async function withdraw(btn) {
+      if (!confirm('Retirer votre candidature ? Le recruteur sera prévenu.')) return;
+      btn.disabled = true;
+      try {
+        await jobApi('/api/jobs/applications/' + encodeURIComponent(btn.dataset.withdraw), 'DELETE');
+        toast('Candidature retirée', true);
+        load();
+      } catch (err) { toast(err.message, false); btn.disabled = false; }
+    }
+
+    function setMode(next) {
+      mode = next;
+      [['jsTabMatched', 'matched'], ['jsTabAll', 'all'], ['jsTabMine', 'mine']].forEach(function (t) {
+        $(t[0]).className = 'px-3 py-1.5 rounded-md ' + (mode === t[1] ? 'bg-white shadow-sm font-semibold text-slate-900' : 'text-slate-600 hover:text-slate-900');
+      });
+      $('jsFilters').classList.toggle('hidden', mode === 'mine');
+      $('jsMineSummary').classList.toggle('hidden', mode !== 'mine');
+      $('jsMineFilter').classList.toggle('hidden', mode !== 'mine');
+      load();
+    }
+    $('jsTabMatched').addEventListener('click', () => setMode('matched'));
+    $('jsTabAll').addEventListener('click', () => setMode('all'));
+    $('jsTabMine').addEventListener('click', () => setMode('mine'));
+    $('jsFilters').addEventListener('submit', e => { e.preventDefault(); load(); });
+    // Les listes déroulantes filtrent tout de suite, sans cliquer sur « Rechercher »
+    $('jsContract').addEventListener('change', load);
+    $('jsWorkMode').addEventListener('change', load);
+    $('jsReset').addEventListener('click', () => { $('jsFilters').reset(); load(); });
+    $('jsMineFilter').addEventListener('click', e => {
+      const b = e.target.closest('[data-minefilter]');
+      if (b) { mineFilter = b.dataset.minefilter; renderMine(); lucide.createIcons(); }
+    });
+
+    $('jsList').addEventListener('click', async e => {
+      const wd = e.target.closest('[data-withdraw]');
+      if (wd) { withdraw(wd); return; }
+      const ics = e.target.closest('[data-ics]');
+      if (ics) {
+        const a = mineList.find(x => x.applicationId === ics.dataset.ics);
+        if (a) GCal.download('entretien-' + a.companyName, { title: 'Entretien ' + a.companyName + ' : ' + a.jobTitle, start: a.interviewAt,
+          location: a.interviewLocation || '', details: 'Entretien pour l\'offre « ' + a.jobTitle + ' » chez ' + a.companyName + ' (SkillQuest).' });
+        return;
+      }
+      const gap = e.target.closest('[data-gap]');
+      if (gap) { toggleGap(gap); return; }
+      const map = e.target.closest('[data-map]');
+      if (map) { toggleCardMap(map); return; }
+      const btn = e.target.closest('[data-apply]');
+      if (!btn) return;
+      btn.disabled = true;
+      try {
+        const r = await jobApi('/api/jobs/' + encodeURIComponent(btn.dataset.apply) + '/apply', 'POST');
+        applied.add(btn.dataset.apply);
+        btn.textContent = 'Candidature envoyée';
+        toast('Candidature envoyée — compatibilité : ' + r.matchingScore + ' %', true);
+      } catch (err) { toast(err.message, false); btn.disabled = false; }
+    });
+
+    $('jsMapToggle').addEventListener('click', () => { allMapOpen = !allMapOpen; refreshAllMap(); });
+
+    if (localStorage.getItem('skillquest_token')) load();
+  })();
+  </script>
+  <script src="calendar.js"></script>
+  <script src="job-map.js"></script>
+  <script src="modules-bar.js"></script>
 </body>
 </html>
