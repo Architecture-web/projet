@@ -40,6 +40,17 @@ public class RabbitConfig {
     }
 
     @Bean
+    Queue badgeUnlockedQueue(@Value("${notification.messaging.badge-unlocked-queue}") String queue) {
+        return QueueBuilder.durable(queue).build();
+    }
+
+    @Bean
+    Binding badgeUnlockedBinding(Queue badgeUnlockedQueue, TopicExchange eventsExchange,
+                                 @Value("${notification.messaging.badge-unlocked-routing-key}") String routingKey) {
+        return BindingBuilder.bind(badgeUnlockedQueue).to(eventsExchange).with(routingKey);
+    }
+
+    @Bean
     MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {
         Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter(objectMapper);
         DefaultJackson2JavaTypeMapper typeMapper = new DefaultJackson2JavaTypeMapper();

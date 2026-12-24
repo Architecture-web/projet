@@ -10,6 +10,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.skillquest.notification.messaging.NotificationDispatchPublisher;
+import com.skillquest.notification.messaging.NotificationDispatchedEvent;
 import com.skillquest.notification.messaging.QuizReminderEvent;
 import com.skillquest.notification.messaging.QuizReminderEvent.Recipient;
 
@@ -26,7 +28,7 @@ class EmailServiceTest {
     @Test
     void sendsOneReminderPerStudentWithTheOpeningTimeInTunisTime() {
         JavaMailSender mailSender = mock(JavaMailSender.class);
-        EmailService emails = new EmailService(mailSender, "no-reply@skillquest.local", 0);
+        EmailService emails = new EmailService(mailSender, "no-reply@skillquest.local", 0, publisher());
 
         int sent = emails.sendQuizReminder(event(
                 new Recipient(UUID.randomUUID(), "ada@example.tn", "Ada Lovelace"),
@@ -45,7 +47,7 @@ class EmailServiceTest {
     void aFailureForOneStudentDoesNotStopTheOthers() {
         JavaMailSender mailSender = mock(JavaMailSender.class);
         doThrow(new MailSendException("smtp down")).when(mailSender).send(any(SimpleMailMessage.class));
-        EmailService emails = new EmailService(mailSender, "no-reply@skillquest.local", 0);
+        EmailService emails = new EmailService(mailSender, "no-reply@skillquest.local", 0, publisher());
 
         int sent = emails.sendQuizReminder(event(
                 new Recipient(UUID.randomUUID(), "ada@example.tn", "Ada"),
@@ -62,12 +64,48 @@ class EmailServiceTest {
         doThrow(new MailSendException("550 Too many emails per second"))
                 .doNothing()
                 .when(mailSender).send(any(SimpleMailMessage.class));
-        EmailService emails = new EmailService(mailSender, "no-reply@skillquest.local", 0);
+        EmailService emails = new EmailService(mailSender, "no-reply@skillquest.local", 0, publisher());
 
         int sent = emails.sendQuizReminder(event(new Recipient(UUID.randomUUID(), "ada@example.tn", "Ada")));
 
         assertThat(sent).isEqualTo(1);
         verify(mailSender, org.mockito.Mockito.times(2)).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void aDirectEmailIsSentOnceAndPublishedAsDispatched() {
+        JavaMailSender mailSender = mock(JavaMailSender.class);
+        NotificationDispatchPublisher publisher = mock(NotificationDispatchPublisher.class);
+        EmailService emails = new EmailService(mailSender, "no-reply@skillquest.local", 0, publisher);
+
+        emails.sendDirect("ada@example.tn", "Activez votre compte", "Code : 123456");
+
+        ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(sent.capture());
+        assertThat(sent.getValue().getTo()).containsExactly("ada@example.tn");
+        assertThat(sent.getValue().getText()).isEqualTo("Code : 123456");
+        ArgumentCaptor<NotificationDispatchedEvent> dispatched = ArgumentCaptor.forClass(NotificationDispatchedEvent.class);
+        verify(publisher).publish(dispatched.capture());
+        assertThat(dispatched.getValue().channel()).isEqualTo("EMAIL");
+        assertThat(dispatched.getValue().recipient()).isEqualTo("ada@example.tn");
+    }
+
+    @Test
+    void aDirectEmailFailureIsRethrownAndNotPublished() {
+        JavaMailSender mailSender = mock(JavaMailSender.class);
+        NotificationDispatchPublisher publisher = mock(NotificationDispatchPublisher.class);
+        doThrow(new MailSendException("smtp down")).when(mailSender).send(any(SimpleMailMessage.class));
+        EmailService emails = new EmailService(mailSender, "no-reply@skillquest.local", 0, publisher);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> emails.sendDirect("ada@example.tn", "Sujet", "Corps"))
+                .isInstanceOf(MailSendException.class);
+        verify(mailSender, org.mockito.Mockito.times(1)).send(any(SimpleMailMessage.class));
+        verify(publisher, org.mockito.Mockito.never()).publish(any());
+    }
+
+    private static NotificationDispatchPublisher publisher() {
+        return mock(NotificationDispatchPublisher.class);
     }
 
     private static QuizReminderEvent event(Recipient... recipients) {

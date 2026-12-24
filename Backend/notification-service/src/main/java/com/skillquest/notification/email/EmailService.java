@@ -3,6 +3,8 @@ package com.skillquest.notification.email;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
+import com.skillquest.notification.messaging.NotificationDispatchPublisher;
+import com.skillquest.notification.messaging.NotificationDispatchedEvent;
 import com.skillquest.notification.messaging.QuizReminderEvent;
 import com.skillquest.notification.messaging.QuizReminderEvent.Recipient;
 
@@ -28,13 +30,30 @@ public class EmailService {
     private final JavaMailSender mailSender;
     private final String from;
     private final long sendIntervalMs;
+    private final NotificationDispatchPublisher dispatchPublisher;
 
     public EmailService(JavaMailSender mailSender,
                         @Value("${notification.mail-from}") String from,
-                        @Value("${notification.mail.send-interval-ms:1500}") long sendIntervalMs) {
+                        @Value("${notification.mail.send-interval-ms:1500}") long sendIntervalMs,
+                        NotificationDispatchPublisher dispatchPublisher) {
         this.mailSender = mailSender;
         this.from = from;
         this.sendIntervalMs = sendIntervalMs;
+        this.dispatchPublisher = dispatchPublisher;
+    }
+
+    /**
+     * E-mail transactionnel demandé en direct (auth-service). Une seule tentative : l'appelant reçoit
+     * {@link org.springframework.mail.MailException} si le SMTP refuse, et peut réessayer.
+     */
+    public void sendDirect(String to, String subject, String body) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(from);
+        message.setTo(to);
+        message.setSubject(subject);
+        message.setText(body);
+        mailSender.send(message);
+        dispatchPublisher.publish(NotificationDispatchedEvent.email(to, subject));
     }
 
     /** Retourne le nombre d'e-mails envoyés avec succès. Une seule nouvelle tentative par destinataire. */
@@ -55,20 +74,25 @@ public class EmailService {
 
     private boolean send(QuizReminderEvent event, Recipient recipient) {
         try {
-            mailSender.send(quizReminderMessage(event, recipient));
+            deliver(quizReminderMessage(event, recipient));
             return true;
         } catch (MailException firstAttempt) {
             log.warn("Quiz reminder {} to {} failed, retrying once: {}", event.quizId(), recipient.email(),
                     firstAttempt.getMessage());
             pause(RETRY_DELAY_MS);
             try {
-                mailSender.send(quizReminderMessage(event, recipient));
+                deliver(quizReminderMessage(event, recipient));
                 return true;
             } catch (MailException secondAttempt) {
                 log.error("Could not send quiz reminder {} to {}", event.quizId(), recipient.email(), secondAttempt);
                 return false;
             }
         }
+    }
+
+    private void deliver(SimpleMailMessage message) {
+        mailSender.send(message);
+        dispatchPublisher.publish(NotificationDispatchedEvent.email(message.getTo()[0], message.getSubject()));
     }
 
     private static void pause(long millis) {
