@@ -40,7 +40,7 @@ class OpenApiDocsTest extends IntegrationTestBase {
         JsonNode root = mapper.readTree(body);
         root.get("paths").fieldNames().forEachRemaining(path ->
                 org.assertj.core.api.Assertions.assertThat(path).matches("/api/(gamification|certifications|quizzes).*"));
-        org.assertj.core.api.Assertions.assertThat(root.get("paths").size()).isEqualTo(13);
+        org.assertj.core.api.Assertions.assertThat(root.get("paths").size()).isEqualTo(15); // + /api/quizzes/{id}/start et /session/ping
     }
 
     @Test

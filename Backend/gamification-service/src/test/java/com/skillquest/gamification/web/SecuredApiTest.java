@@ -117,7 +117,13 @@ class SecuredApiTest extends IntegrationTestBase {
         }
         answers.append("]}");
 
+        String session = mvc.perform(post("/api/quizzes/" + quizId + "/start").header("Authorization", studentAuth))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String sessionToken = session.replaceAll(".*\"sessionToken\":\"([^\"]+)\".*", "$1");
+
         mvc.perform(post("/api/quizzes/" + quizId + "/attempts").header("Authorization", studentAuth)
+                        .header("X-Quiz-Session", sessionToken)
                         .contentType(MediaType.APPLICATION_JSON).content(answers.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.scorePercent", is(50)))

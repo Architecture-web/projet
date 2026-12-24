@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.skillquest.gamification.dto.ApiDtos.BadgeResponse;
+import com.skillquest.gamification.dto.BadgeStatDtos.BadgeStatView;
 import com.skillquest.gamification.dto.ApiDtos.ProfileResponse;
 import com.skillquest.gamification.dto.MetierDtos.MetierUpsert;
 import com.skillquest.gamification.dto.MetierDtos.MetierView;
@@ -20,6 +21,7 @@ import com.skillquest.gamification.dto.QuizDtos.BadgeUpsert;
 import com.skillquest.gamification.dto.QuizDtos.QuizUpsert;
 import com.skillquest.gamification.dto.QuizDtos.XpAdjustRequest;
 import com.skillquest.gamification.service.AdminService;
+import com.skillquest.gamification.service.BadgeStatsService;
 import com.skillquest.gamification.service.MetierService;
 
 import jakarta.validation.Valid;
@@ -46,10 +48,20 @@ public class AdminController {
 
     private final AdminService adminService;
     private final MetierService metierService;
+    private final BadgeStatsService badgeStats;
 
-    public AdminController(AdminService adminService, MetierService metierService) {
+    public AdminController(AdminService adminService, MetierService metierService, BadgeStatsService badgeStats) {
         this.adminService = adminService;
         this.metierService = metierService;
+        this.badgeStats = badgeStats;
+    }
+
+    // ---- statistiques des badges
+
+    @Operation(summary = "Statistiques des badges : les plus débloqués d'abord, part des joueurs et rareté")
+    @GetMapping("/badges/stats")
+    public List<BadgeStatView> badgeStats() {
+        return badgeStats.stats();
     }
 
     // ---- métiers (débutant et avancé)
