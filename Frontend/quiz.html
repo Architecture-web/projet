@@ -68,6 +68,18 @@
 
       <h2 class="text-sm font-bold text-slate-900 mt-7 mb-3">Quiz disponibles</h2>
       <div id="quizList" class="grid gap-3"><div class="text-xs text-slate-400">Chargement…</div></div>
+      <div class="card-clean p-4 mt-6">
+        <div class="flex items-center justify-between mb-3">
+          <button onclick="shiftCalendar(-1)" class="px-3 py-1 rounded-lg bg-white border border-slate-200 text-sm font-semibold">‹</button>
+          <div id="calTitle" class="font-bold text-sm capitalize"></div>
+          <button onclick="shiftCalendar(1)" class="px-3 py-1 rounded-lg bg-white border border-slate-200 text-sm font-semibold">›</button>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-[11px] text-slate-500 mb-1 text-center">
+          <div>Lun</div><div>Mar</div><div>Mer</div><div>Jeu</div><div>Ven</div><div>Sam</div><div>Dim</div>
+        </div>
+        <div id="calGrid" class="grid grid-cols-7 gap-1"></div>
+        <div class="text-[11px] text-slate-400 mt-3">Amber : ouverture · vert : quiz en cours. Horaires en heure de Tunis.</div>
+      </div>
     </section>
 
     <!-- ÉCRAN 2 : partie en cours -->
@@ -106,7 +118,7 @@
       <div id="review" class="space-y-2"></div>
 
       <div class="flex flex-wrap gap-3 mt-6">
-        <button id="replayBtn" class="px-5 py-2.5 rounded-lg bg-violet-600 text-white text-sm font-semibold">Rejouer</button>
+        <button id="replayBtn" class="hidden px-5 py-2.5 rounded-lg bg-violet-600 text-white text-sm font-semibold">Rejouer</button>
         <button onclick="backToList()" class="px-5 py-2.5 rounded-lg bg-white border border-slate-200 text-sm font-semibold">Tous les quiz</button>
         <a href="dashboard-student.html" class="px-5 py-2.5 rounded-lg bg-white border border-slate-200 text-sm font-semibold">Mon dashboard</a>
       </div>
@@ -127,7 +139,7 @@
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     async function api(path, options = {}) {
-      const headers = { 'Authorization': 'Bearer ' + token };
+      const headers = { 'Authorization': 'Bearer ' + token, ...(options.headers || {}) };
       if (options.body) headers['Content-Type'] = 'application/json';
       let res;
       try { res = await fetch(GAMIFICATION_API + path, { ...options, headers }); }
@@ -165,6 +177,51 @@
 
     // ---------------------------------------------------------------- liste des quiz
     let quizzes = [];
+    // ---------------------------------------------------------------- calendrier des quiz
+    const CAL_TZ = 'Africa/Tunis';
+    let calMonth = new Date();
+    const pad2 = n => String(n).padStart(2, '0');
+    function tunisDayKey(iso) {
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: CAL_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso));
+      const get = t => parts.find(p => p.type === t).value;
+      return get('year') + '-' + get('month') + '-' + get('day');
+    }
+    function timeOf(iso) {
+      return new Date(iso).toLocaleString('fr-FR', { timeZone: CAL_TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+    function shiftCalendar(delta) {
+      calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + delta, 1);
+      renderCalendar();
+    }
+    function renderCalendar() {
+      const y = calMonth.getFullYear(), m = calMonth.getMonth();
+      $('calTitle').textContent = calMonth.toLocaleString('fr-FR', { month: 'long', year: 'numeric' });
+      const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+      const days = new Date(y, m + 1, 0).getDate();
+      const today = tunisDayKey(new Date().toISOString());
+      const windows = (quizzes || []).filter(q => q.opensAt).map(q => ({
+        q, from: tunisDayKey(q.opensAt), to: tunisDayKey(q.closesAt || q.opensAt)
+      }));
+      let html = '';
+      for (let i = 0; i < offset; i++) html += '<div></div>';
+      for (let d = 1; d <= days; d++) {
+        const key = y + '-' + pad2(m + 1) + '-' + pad2(d);
+        const items = windows.filter(w => w.from <= key && key <= w.to);
+        html += '<div class="min-h-[64px] rounded-lg border p-1 ' + (key === today ? 'border-violet-400 bg-violet-50' : 'border-slate-100') + '">' +
+          '<div class="text-[11px] font-mono text-slate-500">' + d + '</div>' +
+          items.slice(0, 3).map(w => {
+            const opening = w.from === key;
+            const label = opening ? 'Ouvre ' + timeOf(w.q.opensAt) : 'Jusqu\'à ' + timeOf(w.q.closesAt || w.q.opensAt);
+            return '<button title="' + esc(w.q.title) + ' — ' + esc(label) + '" onclick="startQuiz(\'' + w.q.id + '\')" ' +
+              'class="block w-full text-left truncate text-[10px] mt-0.5 px-1 rounded ' +
+              (opening ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800') + '">' + esc(w.q.title) + '</button>';
+          }).join('') +
+          (items.length > 3 ? '<div class="text-[10px] text-slate-400">+' + (items.length - 3) + '</div>' : '') +
+          '</div>';
+      }
+      $('calGrid').innerHTML = html;
+    }
+
     async function loadList() {
       clearError();
       try {
@@ -186,8 +243,9 @@
                 '<div class="flex items-center flex-wrap gap-2 mt-2 text-[11px] font-mono text-slate-500">' +
                 '<span class="px-2 py-0.5 rounded bg-slate-100">cours ' + esc(q.courseId) + '</span>' +
                 '<span>' + q.questionCount + ' questions</span><span>• jusqu\'à ' + q.xpReward + ' XP</span>' + badge + (windowInfo ? '<span>•</span>' + windowInfo : '') + '</div></div>' +
-                '<button onclick="startQuiz(\'' + q.id + '\')" class="shrink-0 px-4 py-2 rounded-lg bg-violet-600 text-white text-xs font-semibold">' + (best == null ? 'Jouer' : 'Rejouer') + '</button></div>';
+                '<button onclick="startQuiz(\'' + q.id + '\')" class="shrink-0 px-4 py-2 rounded-lg bg-violet-600 text-white text-xs font-semibold">' + (best == null ? 'Jouer' : 'Déjà passé') + '</button></div>';
             }).join('');
+        renderCalendar();
         await loadCourseProgress([...new Set(quizzes.map(q => q.courseId))]);
       } catch (err) { showError(err); $('quizList').innerHTML = ''; }
       lucide.createIcons();
@@ -216,12 +274,43 @@
     async function startQuiz(id) {
       clearError();
       try {
+        const started = await api('/api/quizzes/' + id + '/start', { method: 'POST' });
         const quiz = await api('/api/quizzes/' + id);
-        game = { quiz, index: 0, answers: {}, deadline: 0, timer: null };
+        game = { quiz, index: 0, answers: {}, deadline: 0, timer: null, sessionToken: started.sessionToken };
+        if (quizChannel) quizChannel.postMessage({ quizId: id, sessionToken: started.sessionToken });
+        startPing();
         $('playTitle').textContent = quiz.title;
         showScreen('screenPlay');
         renderQuestion();
       } catch (err) { showError(err); }
+    }
+
+    // ---------------------------------------------------------------- une seule fenêtre active par quiz
+    const quizChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('skillquest-quiz') : null;
+    let pingTimer = null;
+    if (quizChannel) quizChannel.onmessage = (e) => {
+      // une autre fenêtre de ce navigateur vient d'ouvrir le même quiz : celle-ci se ferme
+      if (game && e.data && e.data.quizId === game.quiz.id && e.data.sessionToken !== game.sessionToken) closeAsElsewhere();
+    };
+    function startPing() {
+      stopPing();
+      pingTimer = setInterval(async () => {
+        if (!game) { stopPing(); return; }
+        try {
+          await api('/api/quizzes/' + game.quiz.id + '/session/ping', { method: 'POST', headers: { 'X-Quiz-Session': game.sessionToken } });
+        } catch (err) {
+          if (err.status === 409) closeAsElsewhere();
+        }
+      }, 15000);
+    }
+    function stopPing() { if (pingTimer) { clearInterval(pingTimer); pingTimer = null; } }
+    function closeAsElsewhere() {
+      stopTimer();
+      stopPing();
+      game = null;
+      showScreen('screenList');
+      loadList();
+      showError(new Error('Quiz fermé : il a été ouvert dans une autre fenêtre ou sur un autre appareil.'));
     }
 
     function renderQuestion() {
@@ -270,10 +359,13 @@
       $('nextBtn').disabled = true;
       const answers = game.quiz.questions.map(q => ({ questionId: q.id, optionId: game.answers[q.id] || null }));
       try {
-        const result = await api('/api/quizzes/' + game.quiz.id + '/attempts', { method: 'POST', body: JSON.stringify({ answers }) });
+        const result = await api('/api/quizzes/' + game.quiz.id + '/attempts', {
+          method: 'POST', headers: { 'X-Quiz-Session': game.sessionToken }, body: JSON.stringify({ answers })
+        });
+        stopPing();
         renderResult(result);
         refreshXp();
-      } catch (err) { showError(err); showScreen('screenList'); }
+      } catch (err) { stopPing(); showError(err); showScreen('screenList'); }
     }
 
     // ---------------------------------------------------------------- résultat

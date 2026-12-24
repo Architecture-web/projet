@@ -73,7 +73,6 @@
           <summary class="cursor-pointer list-none px-3 py-1.5 rounded-lg border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100">Gamification ▾</summary>
           <div class="absolute left-0 mt-2 w-56 bg-white border border-slate-200 rounded-lg shadow-lg py-2 z-50 flex flex-col font-medium">
             <button class="text-left px-4 py-2 hover:bg-violet-50" onclick="this.closest('details').open=false; showTab('quizzes')">Quiz & questions</button>
-            <button class="text-left px-4 py-2 hover:bg-violet-50" onclick="this.closest('details').open=false; showTab('metiers')">Métiers</button>
             <button class="text-left px-4 py-2 hover:bg-violet-50" onclick="this.closest('details').open=false; showTab('badges')">Badges</button>
             <button class="text-left px-4 py-2 hover:bg-violet-50" onclick="this.closest('details').open=false; showTab('certificates')">Certificats</button>
             <button class="text-left px-4 py-2 hover:bg-violet-50" onclick="this.closest('details').open=false; showTab('players')">Joueurs & XP</button>
@@ -87,7 +86,6 @@
 
       <div id="gamifTabs" class="flex flex-wrap gap-2 mb-5">
         <button class="tab-btn active" data-tab="quizzes" onclick="showTab('quizzes')">Quiz & questions</button>
-        <button class="tab-btn" data-tab="metiers" onclick="showTab('metiers')">Métiers</button>
         <button class="tab-btn" data-tab="badges" onclick="showTab('badges')">Badges</button>
         <button class="tab-btn" data-tab="certificates" onclick="showTab('certificates')">Certificats</button>
         <button class="tab-btn" data-tab="players" onclick="showTab('players')">Joueurs & XP</button>
@@ -108,23 +106,14 @@
           <th>Cours</th><th>Titre</th><th>Questions</th><th>XP max</th><th>Ouverture</th><th></th></tr></thead><tbody id="quizRows"></tbody></table></div>
       </section>
 
-      <section id="tab-metiers" class="tab hidden">
-        <div class="flex items-center justify-between mb-3">
-          <div>
-            <h2 class="font-bold">Métiers</h2>
-            <p class="text-xs text-slate-500">Parcours métiers en niveau débutant ou avancé, avec les cours qui les composent.</p>
-          </div>
-          <button class="btn btn-primary" onclick="openMetierEditor()">+ Nouveau métier</button>
-        </div>
-        <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
-          <th>Métier</th><th>Niveau</th><th>XP requis</th><th>Cours</th><th></th></tr></thead><tbody id="metierRows"></tbody></table></div>
-      </section>
 
       <section id="tab-badges" class="tab hidden">
         <div class="flex items-center justify-between mb-3">
           <h2 class="font-bold">Badges</h2>
           <button class="btn btn-primary" onclick="openBadgeEditor()">+ Nouveau badge</button>
         </div>
+        <div class="card-clean mb-4 overflow-x-auto"><div class="font-semibold mb-2">Statistiques des badges</div><table class="grid-table"><thead><tr>
+          <th>Badge</th><th>Débloqué par</th><th>Part des joueurs</th><th>Rareté</th></tr></thead><tbody id="badgeStatRows"></tbody></table></div>
         <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
           <th>Code</th><th>Titre</th><th>Description</th><th>Seuil d'XP</th><th></th></tr></thead><tbody id="badgeRows"></tbody></table></div>
       </section>
@@ -373,7 +362,20 @@
 
     // ================================================================ BADGES
     let badgeCache = [];
+    async function loadBadgeStats() {
+      const labels = { COMMUN: 'Commun', RARE: 'Rare', TRES_RARE: 'Très rare', JAMAIS_DEBLOQUE: 'Jamais débloqué' };
+      try {
+        const stats = await api('/api/admin/badges/stats');
+        $('badgeStatRows').innerHTML = stats.length === 0
+          ? '<tr><td colspan="4" class="text-slate-400">Aucun badge.</td></tr>'
+          : stats.map(s => '<tr><td class="font-semibold">' + esc(s.title) + ' <span class="text-[10px] text-slate-400 font-mono">' + esc(s.codeName) + '</span></td>' +
+              '<td>' + s.unlockedCount + ' joueur(s)</td><td>' + s.percentOfPlayers + ' %</td>' +
+              '<td>' + (labels[s.rarity] || s.rarity) + '</td></tr>').join('');
+      } catch (err) { toast(err.message || 'Statistiques indisponibles'); }
+    }
+
     async function loadBadges() {
+      loadBadgeStats();
       await guarded(async () => {
         const res = await fetch(GAMIFICATION_API + '/api/gamification/badges');
         badgeCache = await res.json();
