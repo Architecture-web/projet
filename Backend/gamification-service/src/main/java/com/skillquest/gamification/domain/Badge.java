@@ -50,6 +50,11 @@ public class Badge {
         this.requiredXP = requiredXP;
     }
 
+    /** Remplace uniquement l'icône (par exemple après génération par IA). */
+    public void assignIcon(String iconUrl) {
+        this.iconUrl = iconUrl;
+    }
+
     public Long getId() {
         return id;
     }

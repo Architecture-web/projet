@@ -85,15 +85,19 @@ public class AdminService {
 
     @Transactional
     public AdminQuizView createQuiz(QuizUpsert request) {
+        checkWindow(request);
         Quiz quiz = new Quiz(request.courseId().trim(), request.title().trim(), request.description(), xp(request));
+        quiz.schedule(request.opensAt(), request.closesAt());
         quiz.replaceQuestions(toQuestions(request.questions()));
         return toView(quizRepository.save(quiz));
     }
 
     @Transactional
     public AdminQuizView updateQuiz(UUID id, QuizUpsert request) {
+        checkWindow(request);
         Quiz quiz = requireQuiz(id);
         quiz.update(request.courseId().trim(), request.title().trim(), request.description(), xp(request));
+        quiz.schedule(request.opensAt(), request.closesAt());
         quiz.replaceQuestions(toQuestions(request.questions()));
         return toView(quizRepository.save(quiz));
     }
@@ -206,6 +210,16 @@ public class AdminService {
         return request.xpReward() == null ? 20 : request.xpReward();
     }
 
+    /** La fermeture ne peut pas exister sans ouverture, et doit être après elle. */
+    private static void checkWindow(QuizUpsert request) {
+        if (request.closesAt() != null && request.opensAt() == null) {
+            throw new BadRequestException("closesAt requires opensAt");
+        }
+        if (request.opensAt() != null && request.closesAt() != null && !request.closesAt().isAfter(request.opensAt())) {
+            throw new BadRequestException("closesAt must be after opensAt");
+        }
+    }
+
     /** Chaque question doit avoir exactement une bonne reponse. */
     private static List<QuizQuestion> toQuestions(List<QuestionUpsert> requested) {
         List<QuizQuestion> questions = new ArrayList<>();
@@ -229,7 +243,7 @@ public class AdminService {
                         .map(o -> new AdminOptionView(o.getId(), o.getText(), o.isCorrect())).toList()))
                 .toList();
         return new AdminQuizView(quiz.getId(), quiz.getCourseId(), quiz.getTitle(), quiz.getDescription(),
-                quiz.getXpReward(), questions);
+                quiz.getXpReward(), questions, quiz.getOpensAt(), quiz.getClosesAt(), quiz.getReminderSentAt());
     }
 
     private static BadgeResponse toResponse(Badge b) {

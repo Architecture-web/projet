@@ -28,11 +28,11 @@ public final class QuizDtos {
     }
 
     public record QuizSummary(UUID id, String courseId, String title, String description, int xpReward,
-                              int questionCount, Integer bestScore) {
+                              int questionCount, Integer bestScore, Instant opensAt, Instant closesAt) {
     }
 
     public record QuizDetail(UUID id, String courseId, String title, String description, int xpReward,
-                             List<QuestionView> questions) {
+                             List<QuestionView> questions, Instant opensAt, Instant closesAt) {
     }
 
     public record AnswerRequest(@NotNull UUID questionId, UUID optionId) {
@@ -68,7 +68,9 @@ public final class QuizDtos {
                              @NotBlank @Size(max = 200) String title,
                              @Size(max = 500) String description,
                              @Min(0) @Max(1000) Integer xpReward,
-                             @NotNull @Size(min = 1, max = 50) @Valid List<QuestionUpsert> questions) {
+                             @NotNull @Size(min = 1, max = 50) @Valid List<QuestionUpsert> questions,
+                             Instant opensAt,
+                             Instant closesAt) {
     }
 
     public record AdminOptionView(UUID id, String text, boolean correct) {
@@ -78,7 +80,8 @@ public final class QuizDtos {
     }
 
     public record AdminQuizView(UUID id, String courseId, String title, String description, int xpReward,
-                                List<AdminQuestionView> questions) {
+                                List<AdminQuestionView> questions, Instant opensAt, Instant closesAt,
+                                Instant reminderSentAt) {
     }
 
     public record BadgeUpsert(@NotBlank @Pattern(regexp = "^[A-Z0-9_]{3,64}$",

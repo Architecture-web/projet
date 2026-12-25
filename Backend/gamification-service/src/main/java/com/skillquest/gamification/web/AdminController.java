@@ -10,7 +10,11 @@ import java.util.List;
 import java.util.UUID;
 
 import com.skillquest.gamification.dto.ApiDtos.BadgeResponse;
+import com.skillquest.gamification.dto.BadgeStatDtos.BadgeStatView;
+import com.skillquest.gamification.dto.QuizStatDtos.QuizStatView;
 import com.skillquest.gamification.dto.ApiDtos.ProfileResponse;
+import com.skillquest.gamification.dto.MetierDtos.MetierUpsert;
+import com.skillquest.gamification.dto.MetierDtos.MetierView;
 import com.skillquest.gamification.dto.QuizDtos.AdminCertificateView;
 import com.skillquest.gamification.dto.QuizDtos.AdminPlayerView;
 import com.skillquest.gamification.dto.QuizDtos.AdminQuizView;
@@ -18,6 +22,9 @@ import com.skillquest.gamification.dto.QuizDtos.BadgeUpsert;
 import com.skillquest.gamification.dto.QuizDtos.QuizUpsert;
 import com.skillquest.gamification.dto.QuizDtos.XpAdjustRequest;
 import com.skillquest.gamification.service.AdminService;
+import com.skillquest.gamification.service.BadgeStatsService;
+import com.skillquest.gamification.service.QuizStatsService;
+import com.skillquest.gamification.service.MetierService;
 
 import jakarta.validation.Valid;
 
@@ -42,9 +49,48 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminController {
 
     private final AdminService adminService;
+    private final MetierService metierService;
+    private final BadgeStatsService badgeStats;
+    private final QuizStatsService quizStats;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, MetierService metierService, BadgeStatsService badgeStats,
+                           QuizStatsService quizStats) {
         this.adminService = adminService;
+        this.metierService = metierService;
+        this.badgeStats = badgeStats;
+        this.quizStats = quizStats;
+    }
+
+    // ---- statistiques des badges
+
+    @Operation(summary = "Statistiques des badges : les plus débloqués d'abord, part des joueurs et rareté")
+    @GetMapping("/badges/stats")
+    public List<BadgeStatView> badgeStats() {
+        return badgeStats.stats();
+    }
+
+    // ---- métiers (débutant et avancé)
+
+    @GetMapping("/metiers")
+    public List<MetierView> listMetiers() {
+        return metierService.list(null);
+    }
+
+    @PostMapping("/metiers")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MetierView createMetier(@Valid @RequestBody MetierUpsert request) {
+        return metierService.create(request);
+    }
+
+    @PutMapping("/metiers/{id}")
+    public MetierView updateMetier(@PathVariable UUID id, @Valid @RequestBody MetierUpsert request) {
+        return metierService.update(id, request);
+    }
+
+    @DeleteMapping("/metiers/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteMetier(@PathVariable UUID id) {
+        metierService.delete(id);
     }
 
     // ---- quiz
@@ -52,6 +98,12 @@ public class AdminController {
     @GetMapping("/quizzes")
     public List<AdminQuizView> listQuizzes() {
         return adminService.listQuizzes();
+    }
+
+    @Operation(summary = "Statistiques des quiz : participants, moyenne, taux de réussite et répartition des scores")
+    @GetMapping("/quizzes/stats")
+    public List<QuizStatView> quizStats() {
+        return quizStats.stats();
     }
 
     @GetMapping("/quizzes/{id}")

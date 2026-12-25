@@ -24,6 +24,12 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, UUID> 
     @Query("select a.quiz.id, max(a.scorePercent) from QuizAttempt a where a.userId = :userId group by a.quiz.id")
     List<Object[]> findBestScoresByUser(@Param("userId") UUID userId);
 
+    /** Meilleur score de chaque joueur pour chaque quiz : lignes {quizId, userId, bestScore}. */
+    @Query("select a.quiz.id, a.userId, max(a.scorePercent) from QuizAttempt a group by a.quiz.id, a.userId")
+    List<Object[]> bestScoresPerQuizAndUser();
+
+    boolean existsByUserIdAndQuizId(UUID userId, UUID quizId);
+
     @Modifying
     @Query("delete from QuizAttempt a where a.quiz.id = :quizId")
     void deleteByQuizId(@Param("quizId") UUID quizId);
