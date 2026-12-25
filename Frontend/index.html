@@ -690,6 +690,31 @@
   </dialog>
 
   <!-- RESPONSIVE DIALOG: FORGOT PASSWORD -->
+  <dialog id="verifyEmailModal" class="bg-white rounded-2xl p-5 sm:p-7 max-w-sm w-[92vw] sm:w-full border border-slate-200 shadow-xl m-auto text-left">
+    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+      <div>
+        <h2 class="text-base font-bold text-slate-900">Vérifiez votre e-mail</h2>
+        <p id="verifyEmailHint" class="text-xs text-slate-500 mt-0.5">Saisissez le code à 6 chiffres reçu par e-mail.</p>
+      </div>
+      <button onclick="closeDialog('verifyEmailModal')" class="p-1 text-slate-400 hover:text-slate-600 rounded">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <form onsubmit="handleVerifyEmail(event)" class="mt-4 space-y-3.5">
+      <div>
+        <label for="verifyCodeInput" class="block text-xs font-medium text-slate-700 mb-1">Code à 6 chiffres</label>
+        <input type="text" id="verifyCodeInput" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm text-center tracking-[0.4em] font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+      </div>
+      <div id="verifyError" class="hidden p-2.5 bg-red-50 border border-red-200 text-red-600 text-xs rounded-lg">
+        <span id="verifyErrorText"></span>
+      </div>
+      <button type="submit" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs transition-colors shadow-sm">Valider mon e-mail</button>
+    </form>
+    <p class="mt-4 text-center text-xs text-slate-500">Pas reçu le code ?
+      <button type="button" onclick="resendVerificationCode()" class="text-blue-600 font-semibold hover:underline">Renvoyer le code</button>
+    </p>
+  </dialog>
+
   <dialog id="forgotPasswordModal" class="bg-white rounded-2xl p-5 sm:p-7 max-w-sm w-[92vw] sm:w-full border border-slate-200 shadow-xl m-auto text-left">
     <div class="flex items-center justify-between pb-3 border-b border-slate-100">
       <div>
@@ -743,8 +768,8 @@
 
     <form onsubmit="handleResetPassword(event)" class="mt-4 space-y-3.5">
       <div>
-        <label for="resetTokenInput" class="block text-xs font-medium text-slate-700 mb-1">Code / Token de réinitialisation</label>
-        <input type="text" id="resetTokenInput" required placeholder="Collez le token reçu..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-slate-900">
+        <label for="resetTokenInput" class="block text-xs font-medium text-slate-700 mb-1">Code à 6 chiffres reçu par e-mail</label>
+        <input type="text" id="resetTokenInput" required placeholder="123456" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-slate-900">
       </div>
 
       <div>
@@ -1033,6 +1058,12 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || "Erreur lors de la création du compte");
 
+        if (data.requiresVerification) {
+          closeDialog('registerModal');
+          openVerifyEmail(payload.email);
+          return;
+        }
+
         localStorage.setItem('skillquest_token', data.accessToken);
         localStorage.setItem('skillquest_refresh', data.refreshToken);
         localStorage.setItem('skillquest_user', JSON.stringify(data));
@@ -1065,6 +1096,11 @@
         });
 
         const data = await res.json();
+        if (res.status === 403 && /vérifier/i.test(data.message || '')) {
+          closeDialog('loginModal');
+          openVerifyEmail(payload.email);
+          return;
+        }
         if (!res.ok) throw new Error(data.message || "Identifiants ou mot de passe incorrects");
 
         localStorage.setItem('skillquest_token', data.accessToken);
@@ -1179,8 +1215,8 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || "Erreur de traitement");
 
-        lastGeneratedResetToken = data.resetToken || 'TOKEN_SIMULE_12345';
-        successMsg.innerHTML = `<strong>Lien envoyé :</strong> Un token sécurisé a été généré pour <em>${email}</em>.<br><span class="font-mono text-[11px] bg-white px-1.5 py-0.5 rounded border border-emerald-300">Token : ${lastGeneratedResetToken}</span>`;
+        lastGeneratedResetToken = '';
+        successMsg.innerHTML = `<strong>Code envoyé :</strong> un code à 6 chiffres a été envoyé à <em>${email}</em>. Il expire dans 15 minutes.`;
         successBox.classList.remove('hidden');
       } catch (err) {
         errText.textContent = err.message;
@@ -1191,6 +1227,62 @@
     function openResetFormDirectly() {
       switchDialog('forgotPasswordModal', 'resetPasswordModal');
       document.getElementById('resetTokenInput').value = lastGeneratedResetToken;
+    }
+
+    // Vérification de l'e-mail après inscription (code à 6 chiffres)
+    let pendingVerifyEmail = '';
+    function openVerifyEmail(email) {
+      pendingVerifyEmail = email;
+      document.getElementById('verifyEmailHint').textContent = 'Saisissez le code à 6 chiffres envoyé à ' + email + '.';
+      document.getElementById('verifyCodeInput').value = '';
+      document.getElementById('verifyError').classList.add('hidden');
+      openDialog('verifyEmailModal');
+    }
+
+    async function handleVerifyEmail(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('verifyError');
+      const errText = document.getElementById('verifyErrorText');
+      errBox.classList.add('hidden');
+      try {
+        const res = await fetch(`${API_BASE_URL}/verify-email`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: pendingVerifyEmail, code: document.getElementById('verifyCodeInput').value.trim() }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Code invalide");
+
+        localStorage.setItem('skillquest_token', data.accessToken);
+        localStorage.setItem('skillquest_refresh', data.refreshToken);
+        localStorage.setItem('skillquest_user', JSON.stringify(data));
+
+        closeDialog('verifyEmailModal');
+        updateNavUI();
+        performRedirect(data);
+      } catch (err) {
+        errText.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    async function resendVerificationCode() {
+      const errBox = document.getElementById('verifyError');
+      const errText = document.getElementById('verifyErrorText');
+      errBox.classList.add('hidden');
+      try {
+        const res = await fetch(`${API_BASE_URL}/resend-verification`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: pendingVerifyEmail }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Impossible de renvoyer le code");
+        showToast(data.message || "Un nouveau code a été envoyé.");
+      } catch (err) {
+        errText.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
     }
 
     // Réinitialisation du mot de passe

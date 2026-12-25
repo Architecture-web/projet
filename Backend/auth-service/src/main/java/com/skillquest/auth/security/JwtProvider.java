@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.*;
 
 @Component
@@ -20,13 +21,16 @@ public class JwtProvider {
 
     private final SecretKey key;
     private final long jwtExpirationMs;
+    private final TokenBlacklistService tokenBlacklistService;
 
     public JwtProvider(
         @Value("${app.jwt.secret:skillquest_super_secret_jwt_key_2026_at_least_256_bits_long}") String secret,
-        @Value("${app.jwt.expiration-ms:900000}") long jwtExpirationMs
+        @Value("${app.jwt.expiration-ms:900000}") long jwtExpirationMs,
+        TokenBlacklistService tokenBlacklistService
     ) {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.jwtExpirationMs = jwtExpirationMs;
+        this.tokenBlacklistService = tokenBlacklistService;
     }
 
     public String generateAccessToken(UUID userId, String email, Set<String> roles) {
@@ -53,7 +57,21 @@ public class JwtProvider {
         return claims.getSubject();
     }
 
+    public Instant getExpirationFromToken(String token) {
+        Claims claims = Jwts.parser()
+            .verifyWith(key)
+            .build()
+            .parseSignedClaims(token)
+            .getPayload();
+
+        return claims.getExpiration().toInstant();
+    }
+
     public boolean validateToken(String token) {
+        if (tokenBlacklistService.isBlacklisted(token)) {
+            log.warn("Rejected blacklisted JWT token");
+            return false;
+        }
         try {
             Jwts.parser()
                 .verifyWith(key)

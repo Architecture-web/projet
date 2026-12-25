@@ -4,6 +4,7 @@ import com.skillquest.auth.dto.*;
 import com.skillquest.auth.event.UserReportedAbuseEvent;
 import com.skillquest.auth.messaging.AbuseReportListener;
 import com.skillquest.auth.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,8 +32,26 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        AuthResponse response = authService.login(request);
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        AuthResponse response = authService.login(request, extractClientIp(httpRequest));
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Vérification d'e-mail par code OTP à 6 chiffres
+     */
+    @PostMapping("/verify-email")
+    public ResponseEntity<AuthResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        AuthResponse response = authService.verifyEmail(request);
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Renvoi d'un code OTP de vérification e-mail
+     */
+    @PostMapping("/resend-verification")
+    public ResponseEntity<Map<String, Object>> resendVerification(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpRequest) {
+        Map<String, Object> response = authService.resendVerification(request, extractClientIp(httpRequest));
         return ResponseEntity.ok(response);
     }
 
@@ -49,8 +68,8 @@ public class AuthController {
      * Mot de passe oublié : demande d'envoi de lien
      */
     @PostMapping("/forgot-password")
-    public ResponseEntity<Map<String, Object>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-        Map<String, Object> response = authService.forgotPassword(request);
+    public ResponseEntity<Map<String, Object>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpRequest) {
+        Map<String, Object> response = authService.forgotPassword(request, extractClientIp(httpRequest));
         return ResponseEntity.ok(response);
     }
 
@@ -67,6 +86,29 @@ public class AuthController {
     public ResponseEntity<AuthResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
         AuthResponse response = authService.refresh(request);
         return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Déconnexion : révoque le refresh token en base et blackliste l'access token
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, Object>> logout(
+        @RequestBody(required = false) RefreshTokenRequest request,
+        @RequestHeader(value = "Authorization", required = false) String authHeader
+    ) {
+        String refreshToken = (request != null) ? request.getRefreshToken() : null;
+        String accessToken = (authHeader != null && authHeader.startsWith("Bearer "))
+            ? authHeader.substring(7)
+            : null;
+        return ResponseEntity.ok(authService.logout(refreshToken, accessToken));
+    }
+
+    private String extractClientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 
     /**
