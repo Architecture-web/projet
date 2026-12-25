@@ -76,6 +76,7 @@
       to { opacity: 1; transform: scale(1) translateY(0); }
     }
   </style>
+  <link rel="stylesheet" href="skillquest.css">
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col subtle-grid selection:bg-slate-900 selection:text-white">
 
@@ -928,7 +929,24 @@
       setTimeout(() => toast.classList.add('hidden'), 4000);
     }
 
+    // Une session n'existe que si le jeton est present et non expire.
+    function hasValidSession() {
+      const token = localStorage.getItem('skillquest_token');
+      if (!token || !localStorage.getItem('skillquest_user')) return false;
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return !(payload.exp && payload.exp * 1000 < Date.now());
+      } catch (e) {
+        return false;
+      }
+    }
+
     function updateNavUI() {
+      if (!hasValidSession()) {
+        localStorage.removeItem('skillquest_user');
+        localStorage.removeItem('skillquest_token');
+        localStorage.removeItem('skillquest_refresh');
+      }
       const userRaw = localStorage.getItem('skillquest_user');
       const authHeader = document.getElementById('authHeaderActions');
       const userProfile = document.getElementById('userProfileHeader');

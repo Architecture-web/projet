@@ -22,6 +22,18 @@
     .card-clean { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; }
     .tab-btn { padding: .55rem 1rem; font-size: .8rem; font-weight: 600; border-radius: .6rem; color: #475569; }
     .tab-btn.active { background: #0f172a; color: #fff; }
+    .donut-wrap { position: relative; width: 170px; height: 170px; flex-shrink: 0; }
+    .donut-wrap svg { width: 100%; height: 100%; display: block; }
+    .donut-seg { transition: stroke-width .15s ease, opacity .15s ease; cursor: pointer; }
+    .donut-seg:hover, .donut-seg.is-hot { stroke-width: 21; }
+    .donut-wrap.has-hot .donut-seg:not(.is-hot) { opacity: .35; }
+    .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; text-align: center; }
+    .donut-center [data-center-label] { max-width: 100px; line-height: 1.2; font-size: .7rem; }
+    .legend-row { display: flex; align-items: center; gap: .55rem; padding: .45rem .6rem; border-radius: 9px; font-size: .8rem; cursor: default; transition: background .15s; }
+    .legend-row:hover, .legend-row.is-hot { background: #f1f5f9; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; }
+    #donutTip { position: fixed; pointer-events: none; z-index: 60; background: #0f172a; color: #fff; font-size: .75rem; padding: .4rem .6rem; border-radius: 8px; box-shadow: 0 8px 20px -6px rgba(0,0,0,.35); opacity: 0; transition: opacity .1s; white-space: nowrap; }
+    #donutTip.show { opacity: 1; }
     table.grid-table { width: 100%; font-size: .78rem; }
     table.grid-table th { text-align: left; font-weight: 600; color: #64748b; padding: .6rem .75rem; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
     table.grid-table td { padding: .6rem .75rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
@@ -35,27 +47,54 @@
     .field:focus { outline: none; border-color: #64748b; }
     .label { display: block; font-size: .7rem; font-weight: 600; color: #475569; margin-bottom: .25rem; }
   </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="skillquest.css">
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col">
 
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-      <div class="flex items-center space-x-3">
-        <a href="index.html" class="flex items-center space-x-2">
-          <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shadow-sm"><i data-lucide="terminal" class="w-4 h-4"></i></div>
-          <span class="text-base font-bold">SkillQuest</span>
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <button onclick="history.length > 1 ? history.back() : (location.href='index.html')" title="Retour" aria-label="Retour" class="w-9 h-9 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center">&#8592;</button>
+        <a href="index.html" class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-extrabold text-sm">SQ</div>
+          <span class="font-extrabold text-slate-900 tracking-tight">SkillQuest</span>
         </a>
-        <span class="text-slate-300">/</span>
-        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 font-mono">ADMINISTRATION</span>
+        <span class="hidden sm:inline-flex sq-badge sq-badge-info ml-1">Administration</span>
       </div>
-      <div class="flex items-center space-x-3 text-sm">
-        <span id="adminName" class="font-medium text-slate-700"></span>
+      <div class="flex items-center gap-3">
+        <div class="hidden sm:flex items-center gap-2">
+          <div id="adminAvatar" class="w-9 h-9 rounded-full bg-gradient-to-br from-slate-700 to-slate-900 text-white text-xs font-bold flex items-center justify-center">AD</div>
+          <span id="adminName" class="text-sm font-semibold text-slate-800"></span>
+        </div>
         <button onclick="logout()" class="btn">Déconnexion</button>
       </div>
     </div>
   </header>
 
-  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6">
+  <div class="max-w-7xl mx-auto px-5 py-8 grid lg:grid-cols-[230px_minmax(0,1fr)] gap-6">
+    <aside class="card-clean p-3 h-fit lg:sticky lg:top-24">
+      <nav id="app-nav" class="hidden flex-col gap-0.5">
+        <div class="side-group">Modules</div>
+        <button class="side-item" data-mod="auth" onclick="showModule('auth')">Auth &amp; Identité</button>
+        <button class="side-item" data-mod="cours" onclick="showModule('cours')">Cours</button>
+        <button class="side-item" data-mod="evenements" onclick="showModule('evenements')">Événements</button>
+        <div class="side-group">Gamification</div>
+        <button class="side-item sub" data-tab="quizzes" onclick="showTab('quizzes')">Quiz &amp; questions</button>
+        <button class="side-item sub" data-tab="quizstats" onclick="showTab('quizstats')">Statistiques quiz</button>
+        <button class="side-item sub" data-tab="badges" onclick="showTab('badges')">Badges</button>
+        <button class="side-item sub" data-tab="certificates" onclick="showTab('certificates')">Certificats</button>
+        <button class="side-item sub" data-tab="players" onclick="showTab('players')">Joueurs &amp; XP</button>
+        <div class="side-group">Autres modules</div>
+        <button class="side-item" data-mod="recrutement" onclick="showModule('recrutement')">Job Board</button>
+        <button class="side-item" data-mod="communaute" onclick="showModule('communaute')">Community</button>
+        <button class="side-item" data-mod="sondages" onclick="showModule('sondages')">Sondages</button>
+        <button class="side-item" data-mod="notifications" onclick="showModule('notifications')">Notifications</button>
+      </nav>
+    </aside>
+
+    <main class="min-w-0">
     <div id="forbidden" class="hidden card-clean p-8 text-center">
       <div class="text-4xl mb-2">🔒</div>
       <div class="font-bold">Accès réservé aux administrateurs</div>
@@ -64,12 +103,66 @@
     </div>
 
     <div id="app" class="hidden">
-      <div class="flex flex-wrap gap-2 mb-5">
+      <section id="overview" class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+        <div class="card-clean p-5"><div class="kpi-label">Quiz</div><div class="kpi-value" id="kQuiz">—</div><div class="kpi-sub">quiz créés</div></div>
+        <div class="card-clean p-5"><div class="kpi-label">Joueurs</div><div class="kpi-value" id="kPlayers">—</div><div class="kpi-sub">inscrits au jeu</div></div>
+        <div class="card-clean p-5"><div class="kpi-label">Certificats</div><div class="kpi-value" id="kCerts">—</div><div class="kpi-sub">délivrés</div></div>
+        <div class="card-clean p-5"><div class="kpi-label">Offres à valider</div><div class="kpi-value" id="kOffers">—</div><div class="kpi-sub">en attente de l'administrateur</div></div>
+      </section>
+
+      <div id="gamifTabs" class="hidden">
         <button class="tab-btn active" data-tab="quizzes" onclick="showTab('quizzes')">Quiz & questions</button>
         <button class="tab-btn" data-tab="badges" onclick="showTab('badges')">Badges</button>
         <button class="tab-btn" data-tab="certificates" onclick="showTab('certificates')">Certificats</button>
         <button class="tab-btn" data-tab="players" onclick="showTab('players')">Joueurs & XP</button>
       </div>
+
+      <section id="tab-recrutement" class="tab hidden">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="font-bold">Job Board & Recruitment</h2>
+            <p class="text-xs text-slate-500">Service job-board (port 8085) · responsable : Aziz Bettaieb</p>
+          </div>
+          <button class="btn" onclick="showJobTab(currentJobTab)">Actualiser</button>
+        </div>
+        <div class="flex flex-wrap gap-2 mb-5">
+          <button data-job="valid" onclick="showJobTab('valid')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold">Validation des offres</button>
+          <button data-job="stats" onclick="showJobTab('stats')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold">Statistiques</button>
+        </div>
+
+        <div id="jobTab-valid">
+          <h3 class="font-semibold mb-2">Offres en attente de validation</h3>
+          <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
+            <th>Entreprise</th><th>Poste</th><th>Lieu</th><th>Contrat</th><th>Publiée le</th><th></th></tr></thead><tbody id="jobReviewRows"></tbody></table></div>
+          <p class="text-xs text-slate-400 mt-3">Une offre approuvée devient visible pour les étudiants ; une offre refusée n'est jamais publiée.</p>
+        </div>
+
+        <div id="jobTab-stats" class="hidden">
+          <div class="flex justify-end mb-3"><button class="btn" onclick="exportApplications()">Exporter les candidatures (CSV)</button></div>
+          <div id="jobStats" class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-5"></div>
+          <div class="grid md:grid-cols-3 gap-4">
+            <div class="card-clean p-4"><h3 class="font-semibold mb-2 text-sm">Offres les plus recrutées</h3><div id="jobTopRecruited" class="text-sm space-y-1"></div></div>
+            <div class="card-clean p-4"><h3 class="font-semibold mb-2 text-sm">Entreprises les plus actives</h3><div id="jobTopCompanies" class="text-sm space-y-1"></div></div>
+            <div class="card-clean p-4"><h3 class="font-semibold mb-2 text-sm">Compétences les plus demandées</h3><div id="jobTopSkills" class="text-sm space-y-1"></div></div>
+          </div>
+        </div>
+
+      </section>
+
+      <section id="tab-module" class="hidden card-clean p-6">
+        <h2 id="moduleTitle" class="font-bold text-lg"></h2>
+        <p id="moduleOwner" class="text-sm text-slate-500 mt-1"></p>
+        <p class="text-sm text-slate-600 mt-3">Ce module est développé par un autre membre de l'équipe. Son interface d'administration sera branchée ici.</p>
+      </section>
+
+      <section id="tab-quizstats" class="tab hidden">
+        <div class="mb-5">
+          <h2 class="sq-title">Statistiques des quiz</h2>
+          <p class="sq-subtitle">Répartition des meilleurs scores de chaque joueur. Passez la souris sur une part pour voir son pourcentage.</p>
+        </div>
+        <div id="quizStatsGrid" class="grid md:grid-cols-2 gap-5"><div class="sq-empty">Chargement…</div></div>
+        <div id="donutTip"></div>
+      </section>
 
       <section id="tab-quizzes" class="tab">
         <div class="flex items-center justify-between mb-3">
@@ -77,31 +170,37 @@
           <button class="btn btn-primary" onclick="openQuizEditor()">+ Nouveau quiz</button>
         </div>
         <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
-          <th>Cours</th><th>Titre</th><th>Questions</th><th>XP max</th><th></th></tr></thead><tbody id="quizRows"></tbody></table></div>
+          <th>Cours</th><th>Titre</th><th>Questions</th><th>XP max</th><th>Ouverture</th><th></th></tr></thead><tbody id="quizRows"></tbody></table></div>
       </section>
+
 
       <section id="tab-badges" class="tab hidden">
         <div class="flex items-center justify-between mb-3">
           <h2 class="font-bold">Badges</h2>
           <button class="btn btn-primary" onclick="openBadgeEditor()">+ Nouveau badge</button>
         </div>
+        <div class="card-clean mb-4 overflow-x-auto"><div class="font-semibold mb-2">Statistiques des badges</div><table class="grid-table"><thead><tr>
+          <th>Badge</th><th>Débloqué par</th><th>Part des joueurs</th><th>Rareté</th></tr></thead><tbody id="badgeStatRows"></tbody></table></div>
         <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
           <th>Code</th><th>Titre</th><th>Description</th><th>Seuil d'XP</th><th></th></tr></thead><tbody id="badgeRows"></tbody></table></div>
       </section>
 
       <section id="tab-certificates" class="tab hidden">
+        <div class="flex justify-end mb-3"><button class="btn" onclick="exportCertificates()">Exporter en CSV</button></div>
         <h2 class="font-bold mb-3">Certificats délivrés</h2>
         <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
           <th>Étudiant</th><th>Cours</th><th>Délivré le</th><th>Statut</th><th></th></tr></thead><tbody id="certRows"></tbody></table></div>
       </section>
 
       <section id="tab-players" class="tab hidden">
+        <div class="flex justify-end mb-3"><button class="btn" onclick="exportPlayers()">Exporter en CSV</button></div>
         <h2 class="font-bold mb-3">Joueurs, XP et niveaux</h2>
         <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
           <th>Rang</th><th>Joueur</th><th>XP</th><th>Niveau</th><th>Badges</th><th></th></tr></thead><tbody id="playerRows"></tbody></table></div>
       </section>
     </div>
   </main>
+  </div>
 
   <!-- Fenêtre modale générique -->
   <div id="modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-start justify-center overflow-y-auto p-4">
@@ -127,6 +226,10 @@
     const $ = id => document.getElementById(id);
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+    const fmtDateTime = iso => iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+    // Conversion entre une date ISO (API, UTC) et le champ datetime-local (heure locale)
+    const toLocalInput = iso => { if (!iso) return ''; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+    const toIso = v => v ? new Date(v).toISOString() : null;
 
     function logout() {
       ['skillquest_token', 'skillquest_refresh', 'skillquest_user'].forEach(k => localStorage.removeItem(k));
@@ -161,16 +264,214 @@
       $('forbidden').classList.remove('hidden');
     } else {
       $('app').classList.remove('hidden');
+      document.getElementById('app-nav').classList.remove('hidden');
+      document.getElementById('app-nav').classList.add('flex');
       $('adminName').textContent = me.fullName || me.email;
+      document.getElementById('adminAvatar').textContent = (me.fullName || me.email || 'AD').split(' ').map(s => s[0]).slice(0, 2).join('').toUpperCase();
+      setTimeout(loadOverview, 0);
     }
+
+    async function loadOverview() {
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      try { set('kQuiz', (await api('/api/admin/quizzes')).length); } catch (e) { set('kQuiz', '—'); }
+      try { set('kPlayers', (await api('/api/admin/players?limit=1000')).length); } catch (e) { set('kPlayers', '—'); }
+      try { set('kCerts', (await api('/api/admin/certificates')).length); } catch (e) { set('kCerts', '—'); }
+      try { set('kOffers', (await jobApi('/api/jobs/review?status=PENDING')).length); } catch (e) { set('kOffers', '—'); }
+    }
+    // ---------------------------------------------------------------- statistiques des quiz (cercles)
+    const BAND_COLORS = ['#ef4444', '#f59e0b', '#6366f1', '#10b981'];
+    const DONUT_R = 46;
+    const DONUT_C = 2 * Math.PI * DONUT_R;
+    let quizStatsCache = [];
+
+    async function loadQuizStats() {
+      const box = document.getElementById('quizStatsGrid');
+      box.innerHTML = '<div class="sq-empty">Chargement…</div>';
+      try {
+        quizStatsCache = await api('/api/admin/quizzes/stats');
+        box.innerHTML = quizStatsCache.length === 0 ? '<div class="sq-empty">Aucun quiz pour le moment.</div>' :
+          quizStatsCache.map((q, qi) => quizStatCard(q, qi)).join('');
+      } catch (err) { box.innerHTML = '<div class="sq-empty">Statistiques indisponibles : ' + esc(err.message) + '</div>'; }
+    }
+
+    function quizStatCard(q, qi) {
+      let offset = 0;
+      const segments = q.bands.map((b, i) => {
+        const len = DONUT_C * b.percent / 100;
+        const seg = b.count > 0
+          ? '<circle class="donut-seg" data-q="' + qi + '" data-i="' + i + '" cx="60" cy="60" r="' + DONUT_R + '" fill="none" stroke="' + BAND_COLORS[i] + '" stroke-width="16" stroke-dasharray="' + len.toFixed(2) + ' ' + (DONUT_C - len).toFixed(2) + '" stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 60 60)"></circle>'
+          : '';
+        offset += len;
+        return seg;
+      }).join('');
+      const legend = q.bands.map((b, i) =>
+        '<div class="legend-row" data-q="' + qi + '" data-i="' + i + '">' +
+        '<span class="legend-dot" style="background:' + BAND_COLORS[i] + '"></span>' +
+        '<span class="flex-1 text-slate-700">' + esc(b.label) + '</span>' +
+        '<span class="text-slate-500">' + b.count + '</span>' +
+        '<span class="w-12 text-right font-semibold text-slate-900">' + b.percent + ' %</span></div>').join('');
+      return '<div class="card-clean p-6">' +
+        '<div class="flex items-start justify-between gap-3 mb-4"><div class="min-w-0"><div class="font-bold text-slate-900 truncate">' + esc(q.title) + '</div>' +
+        '<div class="text-xs text-slate-500 mt-0.5">' + q.participants + ' joueur(s) ayant participé</div></div></div>' +
+        '<div class="flex items-center gap-6 flex-wrap">' +
+        '<div class="donut-wrap" id="donut-' + qi + '" data-base="' + q.participants + '">' +
+        '<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="' + DONUT_R + '" fill="none" stroke="#f1f5f9" stroke-width="16"></circle>' + segments + '</svg>' +
+        '<div class="donut-center"><div class="text-2xl font-extrabold text-slate-900" data-center-value>' + (q.participants || 0) + '</div>' +
+        '<div class="text-[11px] text-slate-500" data-center-label>' + (q.participants ? 'joueurs' : 'aucune tentative') + '</div></div></div>' +
+        '<div class="flex-1 min-w-[200px] space-y-1">' + legend + '</div></div>' +
+        '<div class="grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-slate-100 text-sm">' +
+        '<div><div class="kpi-label">Moyenne</div><div class="font-bold text-slate-900 mt-1">' + q.averageScore + ' %</div></div>' +
+        '<div><div class="kpi-label">Réussite (≥ 50 %)</div><div class="font-bold text-slate-900 mt-1">' + q.passRate + ' %</div></div>' +
+        '</div></div>';
+    }
+
+    function setDonutHot(qi, i) {
+      const wrap = document.getElementById('donut-' + qi);
+      if (!wrap) return;
+      const q = quizStatsCache[qi];
+      const hot = i === null ? null : q.bands[i];
+      wrap.classList.toggle('has-hot', hot !== null);
+      wrap.querySelectorAll('.donut-seg').forEach(seg => seg.classList.toggle('is-hot', hot !== null && Number(seg.dataset.i) === i));
+      wrap.querySelector('[data-center-value]').textContent = hot ? hot.percent + ' %' : (wrap.dataset.base || 0);
+      wrap.querySelector('[data-center-label]').textContent = hot ? hot.label : (Number(wrap.dataset.base) ? 'joueurs' : 'aucune tentative');
+      document.querySelectorAll('.legend-row[data-q="' + qi + '"]').forEach(row => row.classList.toggle('is-hot', hot !== null && Number(row.dataset.i) === i));
+    }
+
+    function showDonutTip(text, x, y) {
+      const tip = document.getElementById('donutTip');
+      tip.textContent = text;
+      tip.style.left = (x + 14) + 'px';
+      tip.style.top = (y + 14) + 'px';
+      tip.classList.add('show');
+    }
+    function hideDonutTip() { document.getElementById('donutTip').classList.remove('show'); }
+
+    document.addEventListener('mouseover', e => {
+      const t = e.target.closest('.donut-seg, .legend-row');
+      if (!t || !t.dataset.q) return;
+      const qi = Number(t.dataset.q), i = Number(t.dataset.i);
+      setDonutHot(qi, i);
+      const band = quizStatsCache[qi].bands[i];
+      showDonutTip(band.label + ' : ' + band.percent + ' % (' + band.count + ' joueur(s))', e.clientX, e.clientY);
+    });
+    document.addEventListener('mousemove', e => {
+      if (document.getElementById('donutTip').classList.contains('show')) {
+        const tip = document.getElementById('donutTip');
+        tip.style.left = (e.clientX + 14) + 'px';
+        tip.style.top = (e.clientY + 14) + 'px';
+      }
+    });
+    document.addEventListener('mouseout', e => {
+      const t = e.target.closest('.donut-seg, .legend-row');
+      if (!t || !t.dataset.q) return;
+      setDonutHot(Number(t.dataset.q), null);
+      hideDonutTip();
+    });
 
     // ---------------------------------------------------------------- onglets
     let currentTab = 'quizzes';
+    const MODULES = {
+      auth: ['Auth & Identité', 'Sabri Boualegui'],
+      cours: ['Cours (avec recherche et avis)', 'Yassine'],
+      evenements: ['Événements et webinaires', 'Rayen'],
+      recrutement: ['Job Board & Recruitment', 'Aziz Bettaieb'],
+      communaute: ['Community', 'Anas'],
+      sondages: ['Sondages et satisfaction', 'Maimoune'],
+      notifications: ['Notifications (commun)', 'Équipe']
+    };
+    // ================================================================ JOB BOARD (service job-board, port 8085)
+    const JOB_API = localStorage.getItem('skillquest_job_api') || 'http://localhost:8085';
+    let currentJobTab = 'valid';
+    function showJobTab(name) {
+      currentJobTab = name;
+      ['valid', 'stats'].forEach(n => {
+        document.getElementById('jobTab-' + n).classList.toggle('hidden', n !== name);
+        const btn = document.querySelector('[data-job="' + n + '"]');
+        btn.classList.toggle('bg-white', n !== name);
+        btn.classList.toggle('bg-slate-900', n === name);
+        btn.classList.toggle('text-white', n === name);
+      });
+      if (name === 'valid') loadRecruitment();
+      if (name === 'stats') loadJobStats();
+    }
+    async function jobApi(path, options = {}) {
+      const headers = { 'Authorization': 'Bearer ' + token, ...(options.headers || {}) };
+      if (options.body) headers['Content-Type'] = 'application/json';
+      let res;
+      try { res = await fetch(JOB_API + path, { ...options, headers }); }
+      catch (e) { throw new Error('Service Job Board indisponible (' + JOB_API + ').'); }
+      if (!res.ok) {
+        let detail = ''; try { const b = await res.json(); detail = b.detail || b.message || b.error || ''; } catch (e) { /* pas de corps */ }
+        throw new Error(detail || 'Erreur ' + res.status);
+      }
+      return res.status === 204 ? null : res.json();
+    }
+    async function loadRecruitment() {
+      await guarded(async () => {
+        const pending = await jobApi('/api/jobs/review?status=PENDING');
+        $('jobReviewRows').innerHTML = pending.length === 0
+          ? '<tr><td colspan="6" class="text-slate-400">Aucune offre en attente.</td></tr>'
+          : pending.map(j => '<tr><td class="font-semibold">' + esc(j.companyName) + '</td><td>' + esc(j.jobTitle) + '</td>' +
+              '<td>' + esc(j.location || '') + '</td><td>' + esc(j.contractType || '') + '</td>' +
+              '<td>' + (j.postedAt ? new Date(j.postedAt).toLocaleDateString('fr-FR') : '') + '</td>' +
+              '<td class="text-right whitespace-nowrap"><button class="btn btn-primary" onclick="moderateJob(\'' + j.id + '\', true)">Approuver</button> ' +
+              '<button class="btn btn-danger" onclick="moderateJob(\'' + j.id + '\', false)">Refuser</button></td></tr>').join('');
+      });
+    }
+    async function loadJobStats() {
+      await guarded(async () => {
+        const s = await jobApi('/api/jobs/stats/overview');
+        const cards = [['Offres', s.totalJobs], ['Ouvertes', s.openJobs], ['Candidatures', s.totalApplications],
+          ['Recrutés', s.totalRecruited], ['Taux de recrutement', (s.recruitmentRate ?? 0) + ' %'], ['Score moyen', (s.averageMatchingScore ?? '—')]];
+        $('jobStats').innerHTML = cards.map(([label, value]) => '<div class="card-clean p-3"><div class="text-xs text-slate-500">' + label + '</div><div class="text-xl font-bold">' + value + '</div></div>').join('');
+        const list = (rows, render) => rows.length === 0 ? '<p class="text-slate-400">Aucune donnée.</p>' : rows.map(render).join('');
+        $('jobTopRecruited').innerHTML = list(s.topRecruitedJobs, r => '<div><b>' + esc(r.jobTitle) + '</b> · ' + esc(r.companyName) + ' — ' + r.recruited + ' recruté(s), ' + r.applications + ' candidature(s)</div>');
+        $('jobTopCompanies').innerHTML = list(s.topCompanies, r => '<div><b>' + esc(r.companyName) + '</b> — ' + r.jobs + ' offre(s), ' + r.recruited + ' recruté(s)</div>');
+        $('jobTopSkills').innerHTML = list(s.topSkills, r => '<div><b>' + esc(r.skill) + '</b> — ' + r.jobs + ' offre(s)</div>');
+      });
+    }
+    async function moderateJob(id, approve) {
+      await guarded(async () => {
+        if (approve) {
+          await jobApi('/api/jobs/' + id + '/approve', { method: 'PATCH' });
+          toast('Offre approuvée');
+        } else {
+          const reason = prompt('Motif du refus (optionnel) :') || '';
+          await jobApi('/api/jobs/' + id + '/reject', { method: 'PATCH', body: JSON.stringify({ reason }) });
+          toast('Offre refusée');
+        }
+        loadRecruitment();
+      });
+    }
+
+    function showModule(key) {
+      const [label, owner] = MODULES[key];
+      markSide(key);
+      if (key === 'recrutement') {
+        document.getElementById('gamifTabs').classList.add('hidden');
+        document.querySelectorAll('.tab').forEach(s => s.classList.add('hidden'));
+        document.getElementById('tab-recrutement').classList.remove('hidden');
+        showJobTab('valid');
+        return;
+      }
+      document.getElementById('gamifTabs').classList.add('hidden');
+      document.querySelectorAll('.tab').forEach(s => s.classList.add('hidden'));
+      document.getElementById('tab-module').classList.remove('hidden');
+      document.getElementById('moduleTitle').textContent = label;
+      document.getElementById('moduleOwner').textContent = 'Responsable : ' + owner;
+    }
+
+    function markSide(key) {
+      document.querySelectorAll('.side-item').forEach(b => b.classList.toggle('active', (b.dataset.tab || b.dataset.mod) === key));
+    }
+
     function showTab(name) {
+      markSide(name);
+      document.getElementById('tab-module').classList.add('hidden');
       currentTab = name;
       document.querySelectorAll('.tab').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + name));
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-      ({ quizzes: loadQuizzes, badges: loadBadges, certificates: loadCertificates, players: loadPlayers })[name]();
+      ({ quizzes: loadQuizzes, quizstats: loadQuizStats, metiers: loadMetiers, badges: loadBadges, certificates: loadCertificates, players: loadPlayers })[name]();
     }
 
     function openModal(title, html) { $('modalTitle').textContent = title; $('modalBody').innerHTML = html; $('modal').classList.remove('hidden'); }
@@ -186,9 +487,10 @@
       await guarded(async () => {
         quizCache = await api('/api/admin/quizzes');
         $('quizRows').innerHTML = quizCache.length === 0
-          ? '<tr><td colspan="5" class="text-slate-400">Aucun quiz : cliquez sur « Nouveau quiz ».</td></tr>'
+          ? '<tr><td colspan="6" class="text-slate-400">Aucun quiz : cliquez sur « Nouveau quiz ».</td></tr>'
           : quizCache.map(q => '<tr><td class="font-mono">' + esc(q.courseId) + '</td><td class="font-semibold">' + esc(q.title) + '</td>' +
               '<td>' + q.questions.length + '</td><td>' + q.xpReward + '</td>' +
+              '<td class="text-xs">' + (q.opensAt ? fmtDateTime(q.opensAt) + (q.closesAt ? '<br>→ ' + fmtDateTime(q.closesAt) : '') + (q.reminderSentAt ? '<br><span class="text-emerald-700">rappel envoyé</span>' : '') : '<span class="text-slate-400">toujours ouvert</span>') + '</td>' +
               '<td class="text-right whitespace-nowrap"><button class="btn" onclick="openQuizEditor(\'' + q.id + '\')">Modifier</button> ' +
               '<button class="btn btn-danger" onclick="deleteQuiz(\'' + q.id + '\')">Supprimer</button></td></tr>').join('');
       });
@@ -202,9 +504,10 @@
       if (id) {
         const q = quizCache.find(x => x.id === id);
         editor = { id: q.id, courseId: q.courseId, title: q.title, description: q.description || '', xpReward: q.xpReward,
+          opensAt: toLocalInput(q.opensAt), closesAt: toLocalInput(q.closesAt),
           questions: q.questions.map(qu => ({ text: qu.text, options: qu.options.map(o => ({ text: o.text, correct: o.correct })) })) };
       } else {
-        editor = { id: null, courseId: '', title: '', description: '', xpReward: 20, questions: [blankQuestion()] };
+        editor = { id: null, courseId: '', title: '', description: '', xpReward: 20, opensAt: '', closesAt: '', questions: [blankQuestion()] };
       }
       renderEditor();
       $('modal').classList.remove('hidden');
@@ -217,7 +520,9 @@
         '<div><label class="label">Identifiant du cours</label><input class="field" value="' + esc(editor.courseId) + '" oninput="editor.courseId=this.value" placeholder="ex. 1"></div>' +
         '<div><label class="label">XP maximale (0-1000)</label><input type="number" min="0" max="1000" class="field" value="' + editor.xpReward + '" oninput="editor.xpReward=+this.value"></div>' +
         '<div class="col-span-2"><label class="label">Titre</label><input class="field" value="' + esc(editor.title) + '" oninput="editor.title=this.value"></div>' +
-        '<div class="col-span-2"><label class="label">Description</label><input class="field" value="' + esc(editor.description) + '" oninput="editor.description=this.value"></div></div>' +
+        '<div class="col-span-2"><label class="label">Description</label><input class="field" value="' + esc(editor.description) + '" oninput="editor.description=this.value"></div>' +
+        '<div><label class="label">Ouverture (tous les étudiants)</label><input type="datetime-local" class="field" value="' + editor.opensAt + '" oninput="editor.opensAt=this.value"></div>' +
+        '<div><label class="label">Fermeture</label><input type="datetime-local" class="field" value="' + editor.closesAt + '" oninput="editor.closesAt=this.value"></div></div>' +
         '<div class="mt-5 space-y-4">' + editor.questions.map((q, qi) =>
           '<div class="border border-slate-200 rounded-xl p-4">' +
           '<div class="flex items-center justify-between mb-2"><span class="text-xs font-bold">Question ' + (qi + 1) + '</span>' +
@@ -248,7 +553,8 @@
     async function saveQuiz() {
       await guarded(async () => {
         const body = { courseId: editor.courseId.trim(), title: editor.title.trim(), description: editor.description.trim(),
-          xpReward: editor.xpReward, questions: editor.questions.map(q => ({ text: q.text.trim(), options: q.options.map(o => ({ text: o.text.trim(), correct: o.correct })) })) };
+          xpReward: editor.xpReward, opensAt: toIso(editor.opensAt), closesAt: toIso(editor.closesAt),
+          questions: editor.questions.map(q => ({ text: q.text.trim(), options: q.options.map(o => ({ text: o.text.trim(), correct: o.correct })) })) };
         await api(editor.id ? '/api/admin/quizzes/' + editor.id : '/api/admin/quizzes', { method: editor.id ? 'PUT' : 'POST', body: JSON.stringify(body) });
         closeModal(); toast('Quiz enregistré'); loadQuizzes();
       });
@@ -258,9 +564,66 @@
       await guarded(async () => { await api('/api/admin/quizzes/' + id, { method: 'DELETE' }); toast('Quiz supprimé'); loadQuizzes(); });
     }
 
+    // ================================================================ MÉTIERS
+    const LEVEL_LABEL = { DEBUTANT: 'Débutant', AVANCE: 'Avancé' };
+    let metierCache = [];
+    async function loadMetiers() {
+      await guarded(async () => {
+        metierCache = await api('/api/admin/metiers');
+        $('metierRows').innerHTML = metierCache.length === 0
+          ? '<tr><td colspan="5" class="text-slate-400">Aucun métier : cliquez sur « Nouveau métier ».</td></tr>'
+          : metierCache.map(m => '<tr><td class="font-semibold">' + esc(m.title) + (m.description ? '<div class="text-xs text-slate-500">' + esc(m.description) + '</div>' : '') + '</td>' +
+              '<td><span class="px-2 py-0.5 rounded-full ' + (m.level === 'AVANCE' ? 'bg-violet-50 text-violet-700 border border-violet-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200') + '">' + LEVEL_LABEL[m.level] + '</span></td>' +
+              '<td>' + m.requiredXP + ' XP</td><td class="font-mono text-xs">' + esc(m.courseIds.join(', ') || '—') + '</td>' +
+              '<td class="text-right whitespace-nowrap"><button class="btn" onclick="openMetierEditor(\'' + m.id + '\')">Modifier</button> ' +
+              '<button class="btn btn-danger" onclick="deleteMetier(\'' + m.id + '\')">Supprimer</button></td></tr>').join('');
+      });
+    }
+
+    let metierEditId = null;
+    function openMetierEditor(id) {
+      const m = id ? metierCache.find(x => x.id === id) : { title: '', description: '', level: 'DEBUTANT', requiredXP: 0, courseIds: [] };
+      metierEditId = id || null;
+      openModal(id ? 'Modifier le métier' : 'Nouveau métier',
+        '<div class="grid grid-cols-2 gap-3">' +
+        '<div class="col-span-2"><label class="label">Titre</label><input id="mTitle" class="field" value="' + esc(m.title) + '" placeholder="ex. Développeur Backend"></div>' +
+        '<div><label class="label">Niveau</label><select id="mLevel" class="field">' +
+        '<option value="DEBUTANT"' + (m.level === 'DEBUTANT' ? ' selected' : '') + '>Débutant</option>' +
+        '<option value="AVANCE"' + (m.level === 'AVANCE' ? ' selected' : '') + '>Avancé</option></select></div>' +
+        '<div><label class="label">XP requis (0-100000)</label><input id="mXp" type="number" min="0" max="100000" class="field" value="' + m.requiredXP + '"></div>' +
+        '<div class="col-span-2"><label class="label">Description</label><input id="mDesc" class="field" value="' + esc(m.description || '') + '"></div>' +
+        '<div class="col-span-2"><label class="label">Cours du parcours (identifiants séparés par des virgules)</label><input id="mCourses" class="field font-mono" value="' + esc(m.courseIds.join(', ')) + '" placeholder="ex. 1, 2, 3"></div></div>' +
+        '<div class="flex justify-end gap-2 mt-5"><button class="btn" onclick="closeModal()">Annuler</button><button class="btn btn-primary" onclick="saveMetier()">Enregistrer</button></div>');
+    }
+    async function saveMetier() {
+      await guarded(async () => {
+        const body = { title: $('mTitle').value.trim(), level: $('mLevel').value, requiredXP: +$('mXp').value || 0,
+          description: $('mDesc').value.trim(), courseIds: $('mCourses').value.split(',').map(s => s.trim()).filter(Boolean) };
+        await api(metierEditId ? '/api/admin/metiers/' + metierEditId : '/api/admin/metiers', { method: metierEditId ? 'PUT' : 'POST', body: JSON.stringify(body) });
+        closeModal(); toast('Métier enregistré'); loadMetiers();
+      });
+    }
+    async function deleteMetier(id) {
+      if (!confirm('Supprimer ce métier ?')) return;
+      await guarded(async () => { await api('/api/admin/metiers/' + id, { method: 'DELETE' }); toast('Métier supprimé'); loadMetiers(); });
+    }
+
     // ================================================================ BADGES
     let badgeCache = [];
+    async function loadBadgeStats() {
+      const labels = { COMMUN: 'Commun', RARE: 'Rare', TRES_RARE: 'Très rare', JAMAIS_DEBLOQUE: 'Jamais débloqué' };
+      try {
+        const stats = await api('/api/admin/badges/stats');
+        $('badgeStatRows').innerHTML = stats.length === 0
+          ? '<tr><td colspan="4" class="text-slate-400">Aucun badge.</td></tr>'
+          : stats.map(s => '<tr><td class="font-semibold">' + esc(s.title) + ' <span class="text-[10px] text-slate-400 font-mono">' + esc(s.codeName) + '</span></td>' +
+              '<td>' + s.unlockedCount + ' joueur(s)</td><td>' + s.percentOfPlayers + ' %</td>' +
+              '<td>' + (labels[s.rarity] || s.rarity) + '</td></tr>').join('');
+      } catch (err) { toast(err.message || 'Statistiques indisponibles'); }
+    }
+
     async function loadBadges() {
+      loadBadgeStats();
       await guarded(async () => {
         const res = await fetch(GAMIFICATION_API + '/api/gamification/badges');
         badgeCache = await res.json();
@@ -305,6 +668,49 @@
     }
 
     // ================================================================ CERTIFICATS
+    // ---------------------------------------------------------------- export CSV (joueurs, certificats, candidatures)
+    function csvEscape(v) {
+      const s = v == null ? '' : String(v);
+      return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+    function downloadCsv(filename, headers, rows) {
+      const lines = [headers, ...rows].map(r => r.map(csvEscape).join(';'));
+      // BOM UTF-8 pour qu'Excel lise correctement les accents ; séparateur ';' (Excel en français)
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+    async function exportPlayers() {
+      await guarded(async () => {
+        const players = await api('/api/admin/players?limit=1000');
+        const names = await Promise.all(players.map(p => playerName(p.userId)));
+        downloadCsv('joueurs.csv', ['Rang', 'Joueur', 'Identifiant', 'XP', 'Niveau', 'Badges'],
+          players.map((p, i) => [p.rank, names[i] || '', p.userId, p.totalXP, p.currentLevel, p.badgeCount]));
+        toast('Export joueurs prêt');
+      });
+    }
+    async function exportCertificates() {
+      await guarded(async () => {
+        const certs = await api('/api/admin/certificates');
+        downloadCsv('certificats.csv', ['Étudiant', 'Identifiant étudiant', 'Cours', 'Identifiant cours', 'Délivré le', 'Statut', 'Identifiant certificat'],
+          certs.map(c => [c.studentFullName, c.userId, c.courseTitle, c.courseId, c.issuedAt, c.revokedAt ? 'Révoqué' : 'Valide', c.id]));
+        toast('Export certificats prêt');
+      });
+    }
+    async function exportApplications() {
+      await guarded(async () => {
+        const page = await jobApi('/api/jobs/review');
+        const rows = [];
+        for (const job of page) {
+          const apps = await jobApi('/api/jobs/' + job.id + '/applications');
+          apps.forEach(a => rows.push([job.jobTitle, job.companyName, job.location, a.candidateId, a.matchingScore, a.verifiedCandidateXP, a.status, a.appliedAt, a.interviewAt || '']));
+        }
+        downloadCsv('candidatures.csv', ['Offre', 'Entreprise', 'Lieu', 'Identifiant candidat', 'Score', 'XP', 'Statut', 'Candidature le', 'Entretien le'], rows);
+        toast('Export candidatures prêt');
+      });
+    }
     async function loadCertificates() {
       await guarded(async () => {
         const certs = await api('/api/admin/certificates');
