@@ -1,0 +1,48 @@
+server:
+  port: ${PORT:8087}
+
+spring:
+  application:
+    name: notification-service
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        # Un message en échec ne doit pas être remis en file indéfiniment
+        default-requeue-rejected: false
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://127.0.0.1:27017/skillquest_notifications}
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+  # E-mails : Mailtrap en démo (identifiants uniquement dans les variables d'environnement, jamais dans le dépôt)
+  mail:
+    host: ${MAIL_HOST:sandbox.smtp.mailtrap.io}
+    port: ${MAIL_PORT:2525}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+
+notification:
+  mail-from: ${MAIL_FROM:no-reply@skillquest.local}
+  # Même secret que auth-service et gamification-service (HS512)
+  security:
+    jwt-secret: ${JWT_SECRET:skillquest_super_secret_jwt_key_2026_at_least_256_bits_long_and_robust_security}
+  auth-service:
+    base-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+  messaging:
+    exchange: skillquest.events
+    quiz-reminder-queue: notification.quiz-reminder.queue
+    quiz-reminder-routing-key: quiz.reminder.due
+    badge-unlocked-queue: notification.badge-unlocked.queue
+    badge-unlocked-routing-key: gamification.badge.unlocked
+    dispatched-routing-key: notification.alert.dispatched
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
