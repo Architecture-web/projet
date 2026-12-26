@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Agrégateur : compile, teste et analyse tous les services Java d'un coup (utilisé par Jenkins).
+     Chaque service garde son propre parent et reste compilable seul. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.skillquest</groupId>
+  <artifactId>skillquest-backend</artifactId>
+  <version>1.0.0</version>
+  <packaging>pom</packaging>
+  <name>SkillQuest Backend</name>
+
+  <modules>
+    <module>eureka-server</module>
+    <module>auth-service</module>
+    <module>gamification-service</module>
+    <module>job-board-service</module>
+    <module>notification-service</module>
+  </modules>
+
+  <properties>
+    <sonar.projectKey>skillquest-backend</sonar.projectKey>
+    <sonar.projectName>SkillQuest Backend (Java)</sonar.projectName>
+    <!-- Copie de Frontend/, analysée dans le projet JavaScript -->
+    <sonar.exclusions>src/main/resources/static/**</sonar.exclusions>
+  </properties>
+</project>

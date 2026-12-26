@@ -39,6 +39,9 @@ notification:
     quiz-reminder-routing-key: quiz.reminder.due
     badge-unlocked-queue: notification.badge-unlocked.queue
     badge-unlocked-routing-key: gamification.badge.unlocked
+    user-registered-queue: notification.user-registered.queue
+    user-registered-routing-key: auth.user.registered
+    dead-letter-queue: notification.dead-letter.queue
     dispatched-routing-key: notification.alert.dispatched
 
 management:

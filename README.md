@@ -27,6 +27,48 @@ Pour une description détaillée et les schémas techniques, consultez **[Docume
 
 ---
 
+## 🚀 Lancer le projet en local
+
+Prérequis : Docker, Java 17 ou plus, Maven, Node.js 20 ou plus.
+
+```bash
+./start-all.sh           # bases de données, RabbitMQ, boîte mail de test, puis tous les services
+./start-all.sh --build   # idem, en recompilant d'abord les services Java
+./stop-all.sh            # arrête tout (les données sont conservées)
+```
+
+| Adresse | Rôle |
+| :--- | :--- |
+| http://localhost:8081/index.html | Application web (et auth-service) |
+| http://localhost:8025 | E-mails envoyés par la plateforme, dont les codes de vérification |
+| http://localhost:8761 | Eureka |
+| http://localhost:15672 | RabbitMQ (`guest` / `guest`) |
+
+Compte administrateur : voir [demo-accounts.md](Backend/gamification-service/demo/demo-accounts.md). Journaux : `logs/`.
+
+### Tester les communications entre services
+
+```bash
+python3 tests/test_communications.py            # REST et RabbitMQ, l'application étant démarrée
+python3 tests/test_communications.py --pannes   # arrête aussi RabbitMQ un moment et vérifie le rattrapage
+```
+
+### Intégration continue : Jenkins et SonarQube
+
+```bash
+./stop-all.sh            # conseillé avec 8 Go de mémoire
+./ci/start-ci.sh         # SonarQube puis Jenkins, déjà configurés
+docker compose -f ci/docker-compose.yml stop
+```
+
+- Jenkins : http://localhost:8090, tâche `skillquest`. SonarQube : http://localhost:9000.
+- Utilisateur `admin` ; les mots de passe sont générés dans `ci/.env`, qui n'est jamais envoyé sur Git.
+- Jenkins lit les **commits** de la branche courante du dépôt local ([Jenkinsfile](Jenkinsfile)) : une modification non
+  commitée n'est pas testée. Il cherche de nouveaux commits toutes les 15 minutes.
+- Le pipeline s'arrête si un test échoue ou si le Quality Gate de SonarQube est refusé.
+
+---
+
 ## 📁 Structure du Dépôt
 
 Conforme aux directives du cours :
@@ -40,12 +82,17 @@ Conforme aux directives du cours :
 │   ├── gamification-service/             # Microservice 3 (Badges & Certificats)
 │   ├── job-board-service/                # Microservice 4 (Recrutement & Matching)
 │   ├── community-service/                # Microservice 5 (Entraide & Peer-Review)
-│   └── notification-service/             # Microservice 6 (Alertes & WebSockets)
+│   ├── notification-service/             # Microservice 6 (Alertes & WebSockets, port 8087)
+│   ├── job-notification-service/         # E-mails du Job Board (Node.js, port 8088)
+│   └── eureka-server/                    # Découverte de services (port 8761)
 ├── Frontend/                             # Application cliente (SPA Web)
 ├── Documentation/
 │   ├── Presentation/                     # Support de présentation (Séance 4)
 │   ├── Diagrams/                         # Diagrammes d'architecture et de conception
 │   └── Architecture.md                   # Description complète de l'architecture
+├── ci/                                   # Jenkins et SonarQube (docker compose)
+├── tests/                                # Tests des communications entre services
+├── Jenkinsfile                           # Pipeline d'intégration continue
 ├── .gitignore                            # Fichiers ignorés par Git
 └── README.md                             # Présentation générale du projet
 ```

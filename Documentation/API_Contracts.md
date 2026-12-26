@@ -95,6 +95,20 @@ X-User-Role: ROLE_STUDENT
     }
     ```
   - `401 Unauthorized` : Identifiants invalides.
+  - `403 Forbidden` : mot de passe correct, mais e-mail non vérifié ou compte suspendu.
+  - `429 Too Many Requests` : 5 échecs pour ce compte ; réessayer après 15 minutes.
+
+### `POST /api/auth/reset-password`
+- **Request Body :** `{ "email": "sarah.dev@example.com", "token": "123456", "newPassword": "..." }`. Le code reçu par e-mail
+  n'est valable que pour ce compte, une seule fois, pendant 15 minutes.
+- **Responses :** `200 OK` ; `400 Bad Request` (code faux, expiré ou déjà utilisé) ; `429` après 5 codes faux.
+
+### `GET /api/auth/users/{id}/summary`
+- **Description :** Nom, rôles, état et avatar d'un utilisateur.
+- **Authentification obligatoire :** `Authorization: Bearer <jeton>` pour un utilisateur, ou `X-Internal-Key: <clé>` pour un
+  microservice (variable `INTERNAL_API_KEY`, la même pour tous les services).
+- **E-mail :** renvoyé seulement à l'utilisateur lui-même, à un recruteur, à un administrateur ou à un microservice ; sinon `null`.
+- **Responses :** `200 OK` ; `401 Unauthorized` ; `404 Not Found`.
 
 ---
 
@@ -240,7 +254,7 @@ X-User-Role: ROLE_STUDENT
   ```
 
 - **Champs optionnels / règles :** `contractType` (`CDI` par défaut, ou `CDD`, `INTERNSHIP` = stage, `PFE` = projet de fin d'études, `APPRENTICESHIP` = alternance, `FREELANCE`), `workMode` (`ON_SITE` par défaut, `HYBRID` ou `REMOTE` = télétravail), `minimumXP` ≥ 0, 1 à 20 compétences de 50 caractères maximum. Les offres publiées avant `workMode` sont considérées sur place. Les réponses contenant une offre ajoutent `workMode`. Elles ajoutent aussi `latitude` et `longitude` (position du lieu pour la carte, absentes tant que le lieu n'a pas été trouvé : le Job Board les calcule en arrière-plan à partir de `location`, voir §Géocodage ci-dessous).
-- **Géocodage (communication synchrone sortante) :** un traitement planifié du job-board-service interroge Nominatim (OpenStreetMap, sans clé API) `GET /search?q={lieu}&countrycodes=tn&format=jsonv2&limit=1` pour les offres sans position, au plus 1 requête par seconde. Seul le texte du lieu est envoyé. Une panne ou un lieu introuvable ne bloque jamais l'offre : elle reste simplement sans carte. Modifier `location` efface la position, qui est recalculée.
+- **Géocodage (communication synchrone sortante) :** un traitement planifié du job-board-service interroge Nominatim (OpenStreetMap, sans clé API) `GET /search?q={lieu}&countrycodes=tn&format=jsonv2&limit=1` pour les offres sans position, au plus 1 requête par seconde. Seul le texte du lieu est envoyé. Une panne ou un lieu introuvable ne bloque jamais l'offre : elle reste simplement sans carte. Modifier `location` efface la position, qui est recalculée. Le recruteur peut aussi envoyer `latitude` et `longitude` (facultatifs, position choisie sur la carte) : elles priment alors sur le géocodage.
 
 - **Droits :** `ROLE_RECRUITER` ou `ROLE_ADMIN`. Erreurs : `400` (validation), `401`, `403`.
 - **Date limite (facultatif) :** `"applicationDeadline": "2026-12-31"` (AAAA-MM-JJ, aujourd'hui ou plus tard, sinon `400`). C'est le dernier jour où l'on peut postuler (inclus).
@@ -424,6 +438,18 @@ X-User-Role: ROLE_STUDENT
 ## 8. Spécification des Événements Asynchrones (RabbitMQ)
 
 - **Exchange Name :** `skillquest.events` (Type: `topic`)
+
+### Événements de `auth-service`
+
+| Événement | Routing key | Émetteur | Consommateurs | Payload |
+| :--- | :--- | :--- | :--- | :--- |
+| `UserRegisteredEvent` | `auth.user.registered` | `auth-service` | `notification-service` (message de bienvenue) | `eventId`, `eventType` = `USER_REGISTERED`, `userId`, `email`, `fullName`, `role`, `timestamp` |
+| `TokenRevokedEvent` | `auth.token.revoked` | `auth-service` (déconnexion) | tous les services qui vérifient un JWT | `jti` (identifiant du jeton), `expiresAt` |
+| `UserReportedAbuseEvent` | `community.user.reported` | `community-service` | `auth-service` (file `auth.abuse_reported.queue`) | `eventId`, `eventType` = `USER_REPORTED_ABUSE`, `targetUserId`, `reporterId`, `reason`, `timestamp` |
+
+- `UserRegisteredEvent` peut être reçu deux fois avec le même `eventId` : le consommateur doit ignorer le doublon.
+- Signalements : `targetUserId` et `reporterId` sont obligatoires. Une personne ne compte qu'une fois par compte signalé ;
+  à 3 personnes différentes, le compte est suspendu. Un message inexploitable va dans `auth.dead-letter.queue`.
 
 ### Événement 1 : `CodeSolutionPassedEvent`
 - **Routing Key :** `code.solution.passed`

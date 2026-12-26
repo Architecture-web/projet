@@ -38,6 +38,7 @@ public class JwtProvider {
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
         return Jwts.builder()
+            .id(UUID.randomUUID().toString())
             .subject(userId.toString())
             .claim("email", email)
             .claim("roles", roles)
@@ -47,24 +48,16 @@ public class JwtProvider {
             .compact();
     }
 
-    public String getUserIdFromToken(String token) {
-        Claims claims = Jwts.parser()
-            .verifyWith(key)
-            .build()
-            .parseSignedClaims(token)
-            .getPayload();
+    public Claims getClaims(String token) {
+        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+    }
 
-        return claims.getSubject();
+    public String getUserIdFromToken(String token) {
+        return getClaims(token).getSubject();
     }
 
     public Instant getExpirationFromToken(String token) {
-        Claims claims = Jwts.parser()
-            .verifyWith(key)
-            .build()
-            .parseSignedClaims(token)
-            .getPayload();
-
-        return claims.getExpiration().toInstant();
+        return getClaims(token).getExpiration().toInstant();
     }
 
     public boolean validateToken(String token) {

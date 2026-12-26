@@ -1,6 +1,8 @@
 # Comptes de démonstration (développement local uniquement)
 
-Créés dans la base `skillquest_auth` locale via `POST /api/auth/register` pour tester l'application.
+L'administrateur est créé au démarrage d'auth-service à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD` (définis par
+`start-all.sh`) : le rôle administrateur est refusé à l'inscription. L'étudiant se crée via `POST /api/auth/register`,
+puis se valide avec le code reçu par e-mail (Mailpit : http://localhost:8025).
 Ne jamais réutiliser ces valeurs en production.
 
 | Rôle | E-mail | Mot de passe |

@@ -9,16 +9,19 @@ public class RegisterRequest {
 
     @NotBlank(message = "L'adresse e-mail est obligatoire")
     @Email(message = "Format d'e-mail invalide")
+    @Size(max = 120, message = "L'adresse e-mail ne peut pas dépasser 120 caractères")
     private String email;
 
     @NotBlank(message = "Le mot de passe est obligatoire")
-    @Size(min = 6, message = "Le mot de passe doit comporter au moins 6 caractères")
+    @Size(min = 6, max = 72, message = "Le mot de passe doit comporter entre 6 et 72 caractères")
     private String password;
 
     @NotBlank(message = "Le prénom est obligatoire")
+    @Size(max = 80, message = "Le prénom ne peut pas dépasser 80 caractères")
     private String firstName;
 
     @NotBlank(message = "Le nom est obligatoire")
+    @Size(max = 80, message = "Le nom ne peut pas dépasser 80 caractères")
     private String lastName;
 
     private RoleCode role = RoleCode.ROLE_STUDENT;

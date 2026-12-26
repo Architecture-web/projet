@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/auth/oauth")
@@ -78,8 +79,9 @@ public class OAuthController {
 
     private void redirectToFrontend(AuthResponse authResponse, HttpServletResponse response) throws IOException {
         String userJson = objectMapper.writeValueAsString(authResponse);
-        String targetPage = (authResponse.getRoles() != null && authResponse.getRoles().contains("ROLE_RECRUITER"))
-            ? "/dashboard-recruiter.html"
+        Set<String> roles = authResponse.getRoles() != null ? authResponse.getRoles() : Set.of();
+        String targetPage = roles.contains("ROLE_ADMIN") ? "/dashboard-admin.html"
+            : roles.contains("ROLE_RECRUITER") ? "/dashboard-recruiter.html"
             : "/dashboard-student.html";
 
         String redirectUrl = targetPage + "?oauth_success=true"

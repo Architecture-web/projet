@@ -182,6 +182,8 @@
   }
 
   function select(id, keepScroll) {
+    // « Mon espace » est le vrai tableau de bord : l'ancien contenu de cette page n'affichait que des données fictives
+    if (id === 'home') { window.location.href = roles.indexOf('ROLE_ADMIN') !== -1 ? 'dashboard-admin.html' : 'dashboard-student.html'; return; }
     current = id;
     apply();
     if (!keepScroll) window.scrollTo({ top: 0, behavior: 'auto' });
@@ -236,16 +238,7 @@
     })).then(function () { apply(); });
   }
 
-  // ---- Démarrage : une adresse comme #offres ouvre directement le Job Board ----
-  var initial = 'home';
-  if (location.hash.length > 1) {
-    var t = document.getElementById(location.hash.slice(1));
-    if (t) {
-      var top = t;
-      while (top.parentElement && top.parentElement !== main) top = top.parentElement;
-      if (viewOf(top) === 'jobs') initial = 'jobs';
-    }
-  }
-  select(initial, true);
+  // ---- Démarrage : ces pages servent uniquement le Job Board ----
+  select('jobs', true);
   refreshStatuses();
 })();

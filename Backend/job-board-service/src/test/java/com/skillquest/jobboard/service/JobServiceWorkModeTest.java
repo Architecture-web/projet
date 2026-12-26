@@ -98,4 +98,16 @@ class JobServiceWorkModeTest {
         assertThat(response.workMode()).isEqualTo(WorkMode.HYBRID);
         assertThat(response.contractType()).isEqualTo(ContractType.PFE);
     }
+
+    @Test
+    void positionChosenOnTheMapIsKept() {
+        when(jobs.save(any(JobPosting.class))).thenAnswer(inv -> inv.getArgument(0));
+        service.create("rec-1", false, new CreateJobRequest("Dev", "TechScale", "Sousse", ContractType.CDI,
+                List.of("Java"), 0, "Une description", null, WorkMode.ON_SITE, 35.8256, 10.6084));
+
+        ArgumentCaptor<JobPosting> saved = ArgumentCaptor.forClass(JobPosting.class);
+        verify(jobs).save(saved.capture());
+        assertThat(saved.getValue().getLatitude()).isEqualTo(35.8256);
+        assertThat(saved.getValue().getLongitude()).isEqualTo(10.6084);
+    }
 }

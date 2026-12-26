@@ -58,12 +58,7 @@
         </span>
       </div>
 
-      <!-- Quick Nav Links -->
-      <nav class="hidden md:flex items-center space-x-6 text-sm font-medium text-slate-600">
-        <a href="#talents" class="hover:text-slate-900 text-slate-900 font-semibold transition-colors">Vivier de Talents</a>
-        <a href="#offres" class="hover:text-slate-900 transition-colors">Offres Publiées</a>
-        <a href="#analytics" class="hover:text-slate-900 transition-colors">Statistiques</a>
-      </nav>
+      <a href="dashboard-recruiter.html" class="text-sm font-semibold text-slate-600 hover:text-slate-900">&larr; Mon tableau de bord</a>
 
       <!-- Recruiter Profile Header -->
       <div class="flex items-center space-x-3">
@@ -484,7 +479,7 @@
     async function candidateName(id) {
       if (names[id]) return names[id];
       try {
-        const res = await fetch(AUTH_API + '/api/auth/users/' + encodeURIComponent(id) + '/summary');
+        const res = await fetch(AUTH_API + '/api/auth/users/' + encodeURIComponent(id) + '/summary', { headers: { 'Authorization': 'Bearer ' + localStorage.getItem('skillquest_token') } });
         if (res.ok) { const u = await res.json(); names[id] = u.fullName || u.email || id.slice(0, 8) + '…'; }
         else names[id] = id.slice(0, 8) + '…';
       } catch (e) { names[id] = id.slice(0, 8) + '…'; }

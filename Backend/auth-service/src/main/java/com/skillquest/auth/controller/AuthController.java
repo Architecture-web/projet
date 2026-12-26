@@ -3,26 +3,38 @@ package com.skillquest.auth.controller;
 import com.skillquest.auth.dto.*;
 import com.skillquest.auth.event.UserReportedAbuseEvent;
 import com.skillquest.auth.messaging.AbuseReportListener;
+import com.skillquest.auth.security.ApiAuthenticationFilter;
 import com.skillquest.auth.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
+    private static final Set<String> EMAIL_READERS = Set.of("ROLE_ADMIN", "ROLE_RECRUITER", ApiAuthenticationFilter.INTERNAL_ROLE);
+
     private final AuthService authService;
     private final AbuseReportListener abuseReportListener;
 
-    public AuthController(AuthService authService, AbuseReportListener abuseReportListener) {
+    private final boolean demoEndpointsEnabled;
+
+    public AuthController(AuthService authService, AbuseReportListener abuseReportListener,
+                          @Value("${app.demo-endpoints.enabled:false}") boolean demoEndpointsEnabled) {
         this.authService = authService;
         this.abuseReportListener = abuseReportListener;
+        this.demoEndpointsEnabled = demoEndpointsEnabled;
     }
 
     @PostMapping("/register")
@@ -33,7 +45,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
-        AuthResponse response = authService.login(request, extractClientIp(httpRequest));
+        AuthResponse response = authService.login(request, httpRequest.getRemoteAddr());
         return ResponseEntity.ok(response);
     }
 
@@ -51,7 +63,7 @@ public class AuthController {
      */
     @PostMapping("/resend-verification")
     public ResponseEntity<Map<String, Object>> resendVerification(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpRequest) {
-        Map<String, Object> response = authService.resendVerification(request, extractClientIp(httpRequest));
+        Map<String, Object> response = authService.resendVerification(request, httpRequest.getRemoteAddr());
         return ResponseEntity.ok(response);
     }
 
@@ -60,6 +72,7 @@ public class AuthController {
      */
     @PostMapping("/social")
     public ResponseEntity<AuthResponse> socialAuth(@Valid @RequestBody SocialAuthRequest request) {
+        requireDemoEndpoints();
         AuthResponse response = authService.socialLogin(request);
         return ResponseEntity.ok(response);
     }
@@ -69,7 +82,7 @@ public class AuthController {
      */
     @PostMapping("/forgot-password")
     public ResponseEntity<Map<String, Object>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpRequest) {
-        Map<String, Object> response = authService.forgotPassword(request, extractClientIp(httpRequest));
+        Map<String, Object> response = authService.forgotPassword(request, httpRequest.getRemoteAddr());
         return ResponseEntity.ok(response);
     }
 
@@ -103,20 +116,22 @@ public class AuthController {
         return ResponseEntity.ok(authService.logout(refreshToken, accessToken));
     }
 
-    private String extractClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
+    /** Routes de démonstration : ni preuve d'identité ni jeton, donc fermées sauf activation explicite. */
+    private void requireDemoEndpoints() {
+        if (!demoEndpointsEnabled) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Route de démonstration désactivée (DEMO_ENDPOINTS_ENABLED=true pour l'activer en local).");
         }
-        return request.getRemoteAddr();
     }
 
     /**
-     * Endpoint Synchrone REST appelé par course-service et community-service
+     * Résumé d'un utilisateur, pour un utilisateur connecté ou un autre microservice (en-tête X-Internal-Key)
      */
     @GetMapping("/users/{id}/summary")
-    public ResponseEntity<UserSummaryResponse> getUserSummary(@PathVariable("id") UUID id) {
-        UserSummaryResponse response = authService.getUserSummary(id);
+    public ResponseEntity<UserSummaryResponse> getUserSummary(@PathVariable("id") UUID id, Authentication caller) {
+        boolean includeEmail = id.toString().equals(caller.getName()) || caller.getAuthorities().stream()
+            .map(GrantedAuthority::getAuthority).anyMatch(EMAIL_READERS::contains);
+        UserSummaryResponse response = authService.getUserSummary(id, includeEmail);
         return ResponseEntity.ok(response);
     }
 
@@ -125,6 +140,7 @@ public class AuthController {
      */
     @PostMapping("/simulate/abuse-reported")
     public ResponseEntity<Map<String, Object>> simulateAbuseReport(@RequestBody UserReportedAbuseEvent event) {
+        requireDemoEndpoints();
         abuseReportListener.onAbuseReported(event);
         return ResponseEntity.ok(Map.of(
             "status", "EVENT_CONSUMED",

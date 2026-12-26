@@ -15,6 +15,8 @@ import com.skillquest.jobboard.domain.WorkMode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -41,7 +43,18 @@ public final class Dtos {
             /* Facultatif : dernier jour pour postuler (AAAA-MM-JJ). Le lendemain, l'offre se ferme toute seule. */
             @FutureOrPresent(message = "la date limite ne peut pas être dans le passé") LocalDate applicationDeadline,
             /* Facultatif : sur place par défaut (ON_SITE, HYBRID ou REMOTE). */
-            WorkMode workMode) {
+            WorkMode workMode,
+            /* Facultatif : position choisie sur la carte par le recruteur ; sinon le lieu est géocodé. */
+            @DecimalMin("-90") @DecimalMax("90") Double latitude,
+            @DecimalMin("-180") @DecimalMax("180") Double longitude) {
+
+        /** Offre sans position choisie sur la carte. */
+        public CreateJobRequest(String title, String companyName, String location, ContractType contractType,
+                                List<String> requiredSkills, Integer minimumXP, String description,
+                                LocalDate applicationDeadline, WorkMode workMode) {
+            this(title, companyName, location, contractType, requiredSkills, minimumXP, description,
+                    applicationDeadline, workMode, null, null);
+        }
 
         /** Offre sans mode de travail précisé (sur place). */
         public CreateJobRequest(String title, String companyName, String location, ContractType contractType,

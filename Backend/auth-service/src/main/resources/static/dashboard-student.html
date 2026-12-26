@@ -22,6 +22,7 @@
     .badge-tile.locked { background: #f8fafc; opacity: .55; filter: grayscale(1); }
     .hero { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #a855f7 100%); }
   </style>
+  <script src="session.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -119,7 +120,8 @@
     <section id="offres" class="card-clean p-6">
       <div class="mb-5">
         <h2 class="sq-title">Offres pour vous</h2>
-        <p class="sq-subtitle">Recommandées selon vos badges et votre expérience.</p>
+        <p class="sq-subtitle">Recommandées selon vos badges et votre expérience.
+          <a href="jobs-student.html" class="text-indigo-600 font-semibold hover:underline">Toutes les offres, carte et compétences manquantes</a></p>
       </div>
       <div id="matchedJobs" class="grid md:grid-cols-2 gap-4"><div class="sq-empty col-span-2">Chargement…</div></div>
     </section>
@@ -155,34 +157,20 @@
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fmtDate = iso => iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Africa/Tunis', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 
-    async function refreshSession() {
-      const refreshToken = localStorage.getItem('skillquest_refresh');
-      if (!refreshToken) return false;
-      try {
-        const r = await fetch(AUTH + '/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken }) });
-        if (!r.ok) return false;
-        const d = await r.json();
-        localStorage.setItem('skillquest_token', d.accessToken);
-        if (d.refreshToken) localStorage.setItem('skillquest_refresh', d.refreshToken);
-        return true;
-      } catch (e) { return false; }
-    }
-    async function api(base, path, options = {}, retried = false) {
-      const headers = { 'Authorization': 'Bearer ' + localStorage.getItem('skillquest_token'), ...(options.headers || {}) };
+    async function api(base, path, options = {}) {
+      const headers = { ...(options.headers || {}) };
       if (options.body) headers['Content-Type'] = 'application/json';
       let res;
-      try { res = await fetch(base + path, { ...options, headers }); }
+      try { res = await Session.authFetch(base + path, { ...options, headers }); }
       catch (e) { throw new Error('Service indisponible'); }
-      if (res.status === 401 && !retried && await refreshSession()) return api(base, path, options, true);
+      if (res.status === 401) throw new Error('Session expirée : reconnectez-vous.');
       if (!res.ok) { let d = ''; try { const b = await res.json(); d = b.detail || b.message || ''; } catch (e) { /* pas de corps */ } throw new Error(d || 'Erreur ' + res.status); }
       return res.status === 204 ? null : res.json();
     }
 
-    function logout() {
-      localStorage.removeItem('skillquest_token');
-      localStorage.removeItem('skillquest_refresh');
-      localStorage.removeItem('skillquest_user');
-      window.location.href = 'index.html';
+    async function logout() {
+      await Session.logout();
+      window.location.replace('index.html');
     }
 
     // ---------------------------------------------------------------- en-tête
@@ -238,7 +226,7 @@
 
     // ---------------------------------------------------------------- offres et candidatures
     const STEPS = ['Envoyée', 'En revue', 'Entretien', 'Décision'];
-    const STEP_OF = { UNDER_REVIEW: 1, INTERVIEW: 2, ACCEPTED: 3, REJECTED: 3, WITHDRAWN: 0 };
+    const STEP_OF = { UNDER_REVIEW: 2, INTERVIEW: 3, ACCEPTED: 4, REJECTED: 4, WITHDRAWN: 1 };
     const STATUS_TEXT = { UNDER_REVIEW: 'En revue', INTERVIEW: 'Entretien', ACCEPTED: 'Acceptée', REJECTED: 'Refusée', WITHDRAWN: 'Retirée' };
     const STATUS_BADGE = { UNDER_REVIEW: 'sq-badge-info', INTERVIEW: 'sq-badge-warn', ACCEPTED: 'sq-badge-ok', REJECTED: 'sq-badge-danger', WITHDRAWN: 'sq-badge-neutral' };
     function stepper(status) {

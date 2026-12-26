@@ -1,11 +1,11 @@
 package com.skillquest.auth.service;
 
-import com.skillquest.auth.client.GamificationClient;
 import com.skillquest.auth.dto.*;
-import com.skillquest.auth.event.UserRegisteredEvent;
+import com.skillquest.auth.event.TokenRevokedEvent;
+import com.skillquest.auth.event.UserCreated;
 import com.skillquest.auth.event.UserReportedAbuseEvent;
-import com.skillquest.auth.messaging.EventBusManager;
 import com.skillquest.auth.model.*;
+import com.skillquest.auth.repository.AbuseReportRepository;
 import com.skillquest.auth.repository.PasswordResetTokenRepository;
 import com.skillquest.auth.repository.RefreshTokenRepository;
 import com.skillquest.auth.repository.RoleRepository;
@@ -16,11 +16,15 @@ import com.skillquest.auth.security.TokenBlacklistService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import io.jsonwebtoken.Claims;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -38,6 +42,7 @@ import java.util.stream.Collectors;
 public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -45,8 +50,8 @@ public class AuthService {
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
-    private final GamificationClient gamificationClient;
-    private final EventBusManager eventBusManager;
+    private final AbuseReportRepository abuseReportRepository;
+    private final ApplicationEventPublisher events;
     private final EmailService emailService;
     private final LoginAttemptService loginAttemptService;
     private final TokenBlacklistService tokenBlacklistService;
@@ -59,8 +64,8 @@ public class AuthService {
         PasswordResetTokenRepository passwordResetTokenRepository,
         PasswordEncoder passwordEncoder,
         JwtProvider jwtProvider,
-        GamificationClient gamificationClient,
-        EventBusManager eventBusManager,
+        AbuseReportRepository abuseReportRepository,
+        ApplicationEventPublisher events,
         EmailService emailService,
         LoginAttemptService loginAttemptService,
         TokenBlacklistService tokenBlacklistService,
@@ -72,8 +77,8 @@ public class AuthService {
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtProvider = jwtProvider;
-        this.gamificationClient = gamificationClient;
-        this.eventBusManager = eventBusManager;
+        this.abuseReportRepository = abuseReportRepository;
+        this.events = events;
         this.emailService = emailService;
         this.loginAttemptService = loginAttemptService;
         this.tokenBlacklistService = tokenBlacklistService;
@@ -82,6 +87,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        rejectAdminRole(request.getRole());
         if (userRepository.existsByEmail(request.getEmail().toLowerCase().trim())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Un compte existe déjà avec cette adresse e-mail.");
         }
@@ -92,35 +98,27 @@ public class AuthService {
             request.getFirstName().trim(),
             request.getLastName().trim()
         );
-        user.setAvatarUrl("https://api.dicebear.com/7.x/bottts/svg?seed=" + user.getEmail());
+        user.setAvatarUrl(randomAvatar());
 
         RoleCode requestedRoleCode = request.getRole() != null ? request.getRole() : RoleCode.ROLE_STUDENT;
         Role role = roleRepository.findByCode(requestedRoleCode)
             .orElseGet(() -> roleRepository.save(new Role(requestedRoleCode, "Rôle " + requestedRoleCode.name())));
         user.addRole(role);
 
-        String otpCode = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        String otpCode = newCode();
         user.setIsActive(false);
         user.setEmailVerified(false);
         user.setVerificationCodeHash(hashToken(otpCode));
         user.setVerificationCodeExpiry(Instant.now().plusSeconds(900)); // 15 minutes
 
-        User savedUser = userRepository.save(user);
-        log.info("Utilisateur enregistré (en attente de vérification e-mail) : id={}, email={}", savedUser.getId(), savedUser.getEmail());
+        User savedUser = saveNew(user);
+        log.info("Utilisateur enregistré (en attente de vérification e-mail) : id={}", savedUser.getId());
 
+        // Après l'enregistrement : une inscription refusée ne doit envoyer aucun code
         emailService.sendVerificationEmail(savedUser.getEmail(), otpCode);
 
-        // 1. Interaction Synchrone REST (AWD Exigence 1)
-        gamificationClient.createPlayerProfile(savedUser.getId());
-
-        // 2. Publication d'Événement Métier RabbitMQ (AWD Exigence 2)
-        UserRegisteredEvent event = new UserRegisteredEvent(
-            savedUser.getId(),
-            savedUser.getEmail(),
-            savedUser.getFullName(),
-            requestedRoleCode.name()
-        );
-        eventBusManager.publishUserRegistered(event);
+        // Profil joueur (REST) et UserRegisteredEvent (RabbitMQ), une fois la transaction validée
+        events.publishEvent(new UserCreated(savedUser.getId()));
 
         AuthResponse response = new AuthResponse();
         response.setUserId(savedUser.getId());
@@ -136,23 +134,21 @@ public class AuthService {
     @Transactional
     public AuthResponse verifyEmail(VerifyEmailRequest request) {
         String email = request.getEmail().toLowerCase().trim();
+        String attemptKey = "verify:" + email;
+        loginAttemptService.checkCodeAllowed(attemptKey);
+        // Même réponse pour un compte inconnu, déjà vérifié, un code faux ou expiré : rien n'est révélé
         User user = userRepository.findByEmail(email)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable."));
+            .filter(u -> !Boolean.TRUE.equals(u.getEmailVerified()))
+            .filter(u -> u.getVerificationCodeHash() != null && u.getVerificationCodeExpiry() != null)
+            .filter(u -> Instant.now().isBefore(u.getVerificationCodeExpiry()))
+            .filter(u -> u.getVerificationCodeHash().equals(hashToken(request.getCode().trim())))
+            .orElseThrow(() -> {
+                loginAttemptService.recordFailedCode(attemptKey);
+                return new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Code invalide ou expiré. Vérifiez le code ou demandez-en un nouveau.");
+            });
 
-        if (Boolean.TRUE.equals(user.getEmailVerified())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cette adresse e-mail est déjà vérifiée.");
-        }
-
-        if (user.getVerificationCodeHash() == null || user.getVerificationCodeExpiry() == null
-            || Instant.now().isAfter(user.getVerificationCodeExpiry())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ce code a expiré. Veuillez demander un nouveau code.");
-        }
-
-        String incomingHash = hashToken(request.getCode().trim());
-        if (!incomingHash.equals(user.getVerificationCodeHash())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Code de vérification invalide.");
-        }
-
+        loginAttemptService.resetCodeAttempts(attemptKey);
         user.setEmailVerified(true);
         user.setIsActive(true);
         user.setVerificationCodeHash(null);
@@ -172,7 +168,7 @@ public class AuthService {
         if (userOpt.isPresent()) {
             User user = userOpt.get();
             if (!Boolean.TRUE.equals(user.getEmailVerified())) {
-                String otpCode = String.format("%06d", new SecureRandom().nextInt(1_000_000));
+                String otpCode = newCode();
                 user.setVerificationCodeHash(hashToken(otpCode));
                 user.setVerificationCodeExpiry(Instant.now().plusSeconds(900));
                 userRepository.save(user);
@@ -198,15 +194,6 @@ public class AuthService {
         }
 
         User user = userOpt.get();
-        if (!Boolean.TRUE.equals(user.getEmailVerified())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                "Veuillez vérifier votre adresse e-mail avec le code à 6 chiffres envoyé avant de vous connecter.");
-        }
-
-        if (!Boolean.TRUE.equals(user.getIsActive())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Compte suspendu suite à des signalements d'abus.");
-        }
-
         if (user.getPasswordHash() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Ce compte a été créé avec " + user.getProvider() + ". Veuillez vous connecter via ce service.");
@@ -217,7 +204,17 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Identifiants invalides");
         }
 
-        loginAttemptService.resetLoginAttempts(email, clientIp);
+        // L'état du compte n'est révélé qu'à la personne qui connaît le mot de passe
+        if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Veuillez vérifier votre adresse e-mail avec le code à 6 chiffres envoyé avant de vous connecter.");
+        }
+
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Compte suspendu suite à des signalements d'abus.");
+        }
+
+        loginAttemptService.resetLoginAttempts(email);
         return generateTokensForUser(user);
     }
 
@@ -249,32 +246,18 @@ public class AuthService {
                 request.getLastName().trim(),
                 request.getProvider(),
                 request.getProviderId(),
-                request.getAvatarUrl() != null ? request.getAvatarUrl() : "https://api.dicebear.com/7.x/bottts/svg?seed=" + cleanEmail
+                request.getAvatarUrl() != null ? request.getAvatarUrl() : randomAvatar()
             );
 
+            rejectAdminRole(request.getRole());
             RoleCode roleCode = request.getRole() != null ? request.getRole() : RoleCode.ROLE_STUDENT;
             Role role = roleRepository.findByCode(roleCode)
                 .orElseGet(() -> roleRepository.save(new Role(roleCode, "Rôle " + roleCode.name())));
             user.addRole(role);
 
-            try {
-                user = userRepository.saveAndFlush(user);
-                isNewUser = true;
-
-                // Déclencheurs inter-services pour le nouvel inscrit
-                gamificationClient.createPlayerProfile(user.getId());
-                eventBusManager.publishUserRegistered(new UserRegisteredEvent(
-                    user.getId(),
-                    user.getEmail(),
-                    user.getFullName(),
-                    roleCode.name()
-                ));
-            } catch (org.springframework.dao.DataIntegrityViolationException dive) {
-                log.info("Utilisateur {} déjà inséré (concurrence gérée), chargement du compte existant", cleanEmail);
-                user = userRepository.findByEmail(cleanEmail)
-                    .orElseThrow(() -> dive);
-                isNewUser = false;
-            }
+            user = saveNew(user);
+            isNewUser = true;
+            events.publishEvent(new UserCreated(user.getId()));
         }
 
         log.info("Connexion sociale réussie : provider={}, email={}, isNew={}", request.getProvider(), user.getEmail(), isNewUser);
@@ -288,24 +271,19 @@ public class AuthService {
     public Map<String, Object> forgotPassword(ForgotPasswordRequest request, String clientIp) {
         String email = request.getEmail().toLowerCase().trim();
         loginAttemptService.checkResetRateLimit(email, clientIp);
-        Optional<User> userOpt = userRepository.findByEmail(email);
-
+        // Même réponse pour tous : ne révèle ni l'existence du compte ni son mode de connexion
+        Map<String, Object> answer = Map.of(
+            "success", true,
+            "message", "Si un compte avec mot de passe est associé à cette adresse, un e-mail de réinitialisation a été envoyé."
+        );
+        Optional<User> userOpt = userRepository.findByEmail(email).filter(u -> u.getPasswordHash() != null);
         if (userOpt.isEmpty()) {
-            // Sécurité : message générique pour ne pas divulguer si l'e-mail existe
-            return Map.of(
-                "success", true,
-                "message", "Si un compte est associé à cette adresse, un lien de réinitialisation a été envoyé."
-            );
+            return answer;
         }
-
         User user = userOpt.get();
-        if (user.getPasswordHash() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Ce compte utilise la connexion " + user.getProvider() + ". Aucune réinitialisation de mot de passe nécessaire.");
-        }
 
-        String rawToken = String.format("%06d", new SecureRandom().nextInt(1_000_000));
-        String hashedToken = hashToken(rawToken);
+        String rawToken = newCode();
+        String hashedToken = hashToken(email + ":" + rawToken);
         Instant expiryDate = Instant.now().plusSeconds(900); // Valide 15 minutes
         PasswordResetToken resetToken = passwordResetTokenRepository.findByUser(user)
             .orElseGet(() -> new PasswordResetToken(hashedToken, user, expiryDate));
@@ -315,12 +293,7 @@ public class AuthService {
         passwordResetTokenRepository.save(resetToken);
 
         emailService.sendPasswordResetEmail(user.getEmail(), rawToken);
-        log.info("[Password Reset] E-mail de réinitialisation envoyé à {}", user.getEmail());
-
-        return Map.of(
-            "success", true,
-            "message", "Si un compte est associé à cette adresse, un e-mail de réinitialisation a été envoyé."
-        );
+        return answer;
     }
 
     /**
@@ -328,12 +301,18 @@ public class AuthService {
      */
     @Transactional
     public Map<String, Object> resetPassword(ResetPasswordRequest request) {
-        String hashedToken = hashToken(request.getToken().trim());
-        PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(hashedToken)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Token de réinitialisation invalide ou introuvable."));
+        // Le code n'a que 6 chiffres : il est lié à l'e-mail et le nombre d'essais par compte est limité
+        String email = request.getEmail().toLowerCase().trim();
+        String attemptKey = "reset:" + email;
+        loginAttemptService.checkCodeAllowed(attemptKey);
+        PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(hashToken(email + ":" + request.getToken().trim()))
+            .orElseThrow(() -> {
+                loginAttemptService.recordFailedCode(attemptKey);
+                return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Code de réinitialisation invalide.");
+            });
 
         if (resetToken.isExpired() || Boolean.TRUE.equals(resetToken.getIsUsed())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ce token a expiré ou a déjà été utilisé.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ce code a expiré ou a déjà été utilisé.");
         }
 
         User user = resetToken.getUser();
@@ -342,12 +321,51 @@ public class AuthService {
 
         resetToken.setIsUsed(true);
         passwordResetTokenRepository.save(resetToken);
+        loginAttemptService.resetCodeAttempts(attemptKey);
+        loginAttemptService.resetLoginAttempts(email);
+        // Les sessions ouvertes avec l'ancien mot de passe ne doivent pas survivre
+        refreshTokenRepository.revokeAllByUser(user);
 
         log.info("Mot de passe mis à jour avec succès pour l'utilisateur {}", user.getEmail());
         return Map.of(
             "success", true,
             "message", "Votre mot de passe a été modifié avec succès. Vous pouvez maintenant vous connecter."
         );
+    }
+
+    /** Code à 6 chiffres envoyé par e-mail. */
+    private static String newCode() {
+        return String.format("%06d", RANDOM.nextInt(1_000_000));
+    }
+
+    private static String avatarFor(UUID seed) {
+        return "https://api.dicebear.com/7.x/bottts/svg?seed=" + seed;
+    }
+
+    private static String randomAvatar() {
+        return avatarFor(UUID.randomUUID());
+    }
+
+    /** Les anciens comptes ont leur e-mail dans l'adresse de l'avatar : elle est remplacée pour ne pas le divulguer. */
+    private static String avatarOf(User user) {
+        String url = user.getAvatarUrl();
+        return url == null || url.contains(user.getEmail()) ? avatarFor(user.getId()) : url;
+    }
+
+    private User saveNew(User user) {
+        try {
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException ex) {
+            // Deux inscriptions simultanées avec la même adresse : la seconde est refusée par la base
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Un compte existe déjà avec cette adresse e-mail.");
+        }
+    }
+
+    /** Un compte administrateur ne se crée jamais par une route publique (voir DataInitializer). */
+    private static void rejectAdminRole(RoleCode role) {
+        if (role == RoleCode.ROLE_ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Le rôle administrateur ne peut pas être demandé à l'inscription.");
+        }
     }
 
     private String hashToken(String rawToken) {
@@ -362,7 +380,7 @@ public class AuthService {
 
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public AuthResponse refresh(RefreshTokenRequest request) {
-        RefreshToken refreshToken = refreshTokenRepository.findByToken(request.getRefreshToken())
+        RefreshToken refreshToken = refreshTokenRepository.findByTokenForUpdate(hashToken(request.getRefreshToken()))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Refresh token invalide"));
 
         User user = refreshToken.getUser();
@@ -391,15 +409,19 @@ public class AuthService {
     @Transactional
     public Map<String, Object> logout(String refreshTokenValue, String accessToken) {
         if (refreshTokenValue != null && !refreshTokenValue.isBlank()) {
-            refreshTokenRepository.findByToken(refreshTokenValue).ifPresent(rt -> {
+            refreshTokenRepository.findByToken(hashToken(refreshTokenValue)).ifPresent(rt -> {
                 rt.setIsRevoked(true);
                 refreshTokenRepository.save(rt);
             });
         }
         if (accessToken != null && !accessToken.isBlank()) {
             try {
-                Instant expiresAt = jwtProvider.getExpirationFromToken(accessToken);
+                Claims claims = jwtProvider.getClaims(accessToken);
+                Instant expiresAt = claims.getExpiration().toInstant();
                 tokenBlacklistService.blacklist(accessToken, expiresAt);
+                if (claims.getId() != null) {
+                    events.publishEvent(new TokenRevokedEvent(claims.getId(), expiresAt));
+                }
             } catch (Exception ignored) {
                 // Token déjà expiré ou invalide : rien à blacklister
             }
@@ -410,8 +432,9 @@ public class AuthService {
         );
     }
 
+    /** L'e-mail n'est renvoyé que si l'appelant y a droit. */
     @Transactional(readOnly = true)
-    public UserSummaryResponse getUserSummary(UUID userId) {
+    public UserSummaryResponse getUserSummary(UUID userId, boolean includeEmail) {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
 
@@ -419,21 +442,26 @@ public class AuthService {
             .map(r -> r.getCode().name())
             .collect(Collectors.toSet());
 
-        String avatar = user.getAvatarUrl() != null ? user.getAvatarUrl() : "https://api.dicebear.com/7.x/bottts/svg?seed=" + user.getEmail();
-        return new UserSummaryResponse(user.getId(), user.getFullName(), user.getEmail(), roleCodes, user.getIsActive(), avatar);
+        String avatar = avatarOf(user);
+        return new UserSummaryResponse(user.getId(), user.getFullName(), includeEmail ? user.getEmail() : null, roleCodes, user.getIsActive(), avatar);
     }
 
     @Transactional
     public void handleUserReportedAbuse(UserReportedAbuseEvent event) {
-        log.warn("[RabbitMQ Asynchrone Consommé] Signalement d'abus reçu pour la cible {} par {} (Motif: {})",
-            event.getTargetUserId(), event.getReporterId(), event.getReason());
-
-        userRepository.findById(event.getTargetUserId()).ifPresent(user -> {
+        UUID target = event.getTargetUserId();
+        if (target.toString().equals(event.getReporterId())
+            || abuseReportRepository.existsByTargetUserIdAndReporterId(target, event.getReporterId())) {
+            log.info("[RabbitMQ] Signalement ignoré (déjà reçu ou auto-signalement) pour {}", target);
+            return;
+        }
+        userRepository.findById(target).ifPresent(user -> {
+            abuseReportRepository.save(new AbuseReport(target, event.getReporterId(), event.getReason()));
             user.incrementReportCount();
             userRepository.save(user);
+            log.warn("[RabbitMQ] Signalement n°{} enregistré pour {}", user.getReportCount(), target);
             if (!Boolean.TRUE.equals(user.getIsActive())) {
-                log.error("Compte utilisateur {} désactivé automatiquement suite à {} signalements d'abus vérifiés !",
-                    user.getId(), user.getReportCount());
+                refreshTokenRepository.revokeAllByUser(user);
+                log.warn("Compte {} suspendu après {} signalements", target, user.getReportCount());
             }
         });
     }
@@ -447,11 +475,11 @@ public class AuthService {
 
         String rawRefreshToken = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "");
         Instant expiryDate = Instant.now().plusMillis(refreshTokenExpirationMs);
-        RefreshToken refreshToken = new RefreshToken(rawRefreshToken, user, expiryDate);
+        RefreshToken refreshToken = new RefreshToken(hashToken(rawRefreshToken), user, expiryDate);
         refreshTokenRepository.save(refreshToken);
 
         String redirectUrl = determineRedirectUrl(roleCodes);
-        String avatar = user.getAvatarUrl() != null ? user.getAvatarUrl() : "https://api.dicebear.com/7.x/bottts/svg?seed=" + user.getEmail();
+        String avatar = avatarOf(user);
 
         return new AuthResponse(
             accessToken,

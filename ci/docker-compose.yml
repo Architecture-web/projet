@@ -1,0 +1,47 @@
+# Intégration continue locale : Jenkins, SonarQube et les serveurs réservés aux tests.
+# À démarrer avec ./ci/start-ci.sh, qui crée les mots de passe et le jeton SonarQube dans ci/.env (ignoré par git).
+name: skillquest-ci
+
+services:
+  sonarqube:
+    image: sonarqube:community
+    environment:
+      SONAR_WEB_JAVAOPTS: -Xmx512m -Xms128m
+      SONAR_CE_JAVAOPTS: -Xmx768m -Xms128m
+      SONAR_SEARCH_JAVAOPTS: -Xmx512m -Xms512m
+    ports: ["127.0.0.1:9000:9000"]
+    volumes:
+      - sonar-data:/opt/sonarqube/data
+      - sonar-extensions:/opt/sonarqube/extensions
+
+  jenkins:
+    build: ./jenkins
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-}
+      SONAR_TOKEN: ${SONAR_TOKEN:-}
+      GIT_BRANCH_TO_BUILD: ${GIT_BRANCH_TO_BUILD:-main}
+      CI_RABBITMQ_URI: amqp://guest:guest@localhost:5672
+      MAVEN_OPTS: -Xmx768m
+    ports: ["127.0.0.1:8090:8080"]
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      # Jenkins lit le dépôt local (derniers commits de la branche), sans pouvoir le modifier
+      - ${REPO_PATH:-..}:/repo:ro
+
+  # Même réseau que Jenkins : les tests les trouvent sur localhost
+  rabbitmq-test:
+    image: rabbitmq:3-alpine
+    network_mode: service:jenkins
+
+  mongodb-test:
+    image: mongo:6.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: rootpassword
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    network_mode: service:jenkins
+
+volumes:
+  jenkins-home:
+  sonar-data:
+  sonar-extensions:

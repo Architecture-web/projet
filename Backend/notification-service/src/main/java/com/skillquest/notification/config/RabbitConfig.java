@@ -51,6 +51,23 @@ public class RabbitConfig {
     }
 
     @Bean
+    Queue userRegisteredQueue(@Value("${notification.messaging.user-registered-queue}") String queue,
+                              @Value("${notification.messaging.dead-letter-queue}") String deadLetterQueue) {
+        return QueueBuilder.durable(queue).deadLetterExchange("").deadLetterRoutingKey(deadLetterQueue).build();
+    }
+
+    @Bean
+    Queue deadLetterQueue(@Value("${notification.messaging.dead-letter-queue}") String queue) {
+        return QueueBuilder.durable(queue).build();
+    }
+
+    @Bean
+    Binding userRegisteredBinding(Queue userRegisteredQueue, TopicExchange eventsExchange,
+                                  @Value("${notification.messaging.user-registered-routing-key}") String routingKey) {
+        return BindingBuilder.bind(userRegisteredQueue).to(eventsExchange).with(routingKey);
+    }
+
+    @Bean
     MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {
         Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter(objectMapper);
         DefaultJackson2JavaTypeMapper typeMapper = new DefaultJackson2JavaTypeMapper();

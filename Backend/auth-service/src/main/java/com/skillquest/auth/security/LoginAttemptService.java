@@ -1,6 +1,7 @@
 package com.skillquest.auth.security;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -10,104 +11,80 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Protection contre les attaques par force brute (login) et limitation de débit (forgot-password / OTP).
+ * Protection contre la force brute. La limite stricte porte sur le compte visé ; celle par adresse IP est large,
+ * car toute une classe peut partager la même IP : une seule personne ne doit pas bloquer les autres.
  */
 @Service
 public class LoginAttemptService {
 
-    private static final int MAX_LOGIN_ATTEMPTS = 5;
-    private static final Duration LOCK_DURATION = Duration.ofMinutes(15);
+    static final int MAX_PER_ACCOUNT = 5;
+    static final int MAX_PER_IP = 100;
+    static final int MAX_EMAILS_PER_ACCOUNT = 3;
+    static final int MAX_EMAILS_PER_IP = 60;
+    static final Duration WINDOW = Duration.ofMinutes(15);
 
-    private static final int MAX_RESET_REQUESTS = 3;
-    private static final Duration RESET_WINDOW = Duration.ofMinutes(15);
-
-    private static class AttemptRecord {
-        int count;
-        Instant windowStart;
-        Instant lockedUntil;
-
-        AttemptRecord(int count, Instant windowStart, Instant lockedUntil) {
-            this.count = count;
-            this.windowStart = windowStart;
-            this.lockedUntil = lockedUntil;
+    private record Attempts(int count, Instant windowStart) {
+        boolean isOver(Instant now) {
+            return now.isAfter(windowStart.plus(WINDOW));
         }
     }
 
-    private final Map<String, AttemptRecord> loginAttempts = new ConcurrentHashMap<>();
-    private final Map<String, AttemptRecord> resetRateLimits = new ConcurrentHashMap<>();
+    private final Map<String, Attempts> attempts = new ConcurrentHashMap<>();
 
     public void checkLoginAllowed(String email, String ip) {
-        checkNotLocked(loginAttempts, "email:" + email);
-        if (ip != null && !ip.isBlank()) {
-            checkNotLocked(loginAttempts, "ip:" + ip);
-        }
+        check("login:" + email, MAX_PER_ACCOUNT);
+        check("login-ip:" + ip, MAX_PER_IP);
     }
 
     public void recordFailedLogin(String email, String ip) {
-        incrementAttempt(loginAttempts, "email:" + email, MAX_LOGIN_ATTEMPTS, LOCK_DURATION);
-        if (ip != null && !ip.isBlank()) {
-            incrementAttempt(loginAttempts, "ip:" + ip, MAX_LOGIN_ATTEMPTS, LOCK_DURATION);
-        }
+        increment("login:" + email);
+        increment("login-ip:" + ip);
     }
 
-    public void resetLoginAttempts(String email, String ip) {
-        loginAttempts.remove("email:" + email);
-        if (ip != null && !ip.isBlank()) {
-            loginAttempts.remove("ip:" + ip);
-        }
+    public void resetLoginAttempts(String email) {
+        attempts.remove("login:" + email);
     }
 
+    /** Codes à 6 chiffres : la clé contient l'usage et l'e-mail du compte. */
+    public void checkCodeAllowed(String key) {
+        check("code:" + key, MAX_PER_ACCOUNT);
+    }
+
+    public void recordFailedCode(String key) {
+        increment("code:" + key);
+    }
+
+    public void resetCodeAttempts(String key) {
+        attempts.remove("code:" + key);
+    }
+
+    /** Limite les e-mails envoyés à la demande (mot de passe oublié, renvoi du code). */
     public void checkResetRateLimit(String email, String ip) {
-        enforceRateLimit(resetRateLimits, "email:" + email);
-        if (ip != null && !ip.isBlank()) {
-            enforceRateLimit(resetRateLimits, "ip:" + ip);
+        check("mail:" + email, MAX_EMAILS_PER_ACCOUNT);
+        check("mail-ip:" + ip, MAX_EMAILS_PER_IP);
+        increment("mail:" + email);
+        increment("mail-ip:" + ip);
+    }
+
+    @Scheduled(fixedDelayString = "PT15M")
+    void removeExpired() {
+        Instant now = Instant.now();
+        attempts.values().removeIf(a -> a.isOver(now));
+    }
+
+    private void check(String key, int max) {
+        Attempts current = attempts.get(key);
+        Instant now = Instant.now();
+        if (current != null && !current.isOver(now) && current.count() >= max) {
+            long minutes = Duration.between(now, current.windowStart().plus(WINDOW)).toMinutes() + 1;
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                "Trop de tentatives. Réessayez dans " + minutes + " min.");
         }
     }
 
-    private void checkNotLocked(Map<String, AttemptRecord> store, String key) {
-        AttemptRecord record = store.get(key);
-        if (record == null || record.lockedUntil == null) {
-            return;
-        }
+    private void increment(String key) {
         Instant now = Instant.now();
-        if (now.isBefore(record.lockedUntil)) {
-            long minutesLeft = Math.max(1, Duration.between(now, record.lockedUntil).toMinutes() + 1);
-            throw new ResponseStatusException(
-                HttpStatus.TOO_MANY_REQUESTS,
-                "Trop de tentatives échouées. Compte temporairement bloqué (" + minutesLeft + " min restantes)."
-            );
-        }
-        store.remove(key);
-    }
-
-    private void incrementAttempt(Map<String, AttemptRecord> store, String key, int maxAttempts, Duration lockDuration) {
-        Instant now = Instant.now();
-        store.compute(key, (k, existing) -> {
-            if (existing == null || (existing.lockedUntil != null && now.isAfter(existing.lockedUntil))) {
-                return new AttemptRecord(1, now, null);
-            }
-            existing.count += 1;
-            if (existing.count >= maxAttempts) {
-                existing.lockedUntil = now.plus(lockDuration);
-            }
-            return existing;
-        });
-    }
-
-    private void enforceRateLimit(Map<String, AttemptRecord> store, String key) {
-        Instant now = Instant.now();
-        AttemptRecord updated = store.compute(key, (k, existing) -> {
-            if (existing == null || now.isAfter(existing.windowStart.plus(RESET_WINDOW))) {
-                return new AttemptRecord(1, now, null);
-            }
-            existing.count += 1;
-            return existing;
-        });
-        if (updated.count > MAX_RESET_REQUESTS) {
-            throw new ResponseStatusException(
-                HttpStatus.TOO_MANY_REQUESTS,
-                "Trop de demandes envoyées. Veuillez patienter 15 minutes avant de réessayer."
-            );
-        }
+        // Le blocage dure 15 minutes après le dernier essai compté
+        attempts.compute(key, (k, a) -> new Attempts(a == null || a.isOver(now) ? 1 : a.count() + 1, now));
     }
 }

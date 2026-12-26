@@ -61,7 +61,7 @@ public class OAuthExchangeService {
 
         switch (prov) {
             case "GITHUB":
-                if (githubClientId == null || githubClientId.isBlank() || githubClientId.contains("VOTRE_")) {
+                if (githubClientId == null || githubClientId.isBlank() || githubClientId.contains("VOTRE_") || githubClientId.contains("YOUR_")) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "GitHub Client ID non configuré dans application.properties");
                 }
@@ -71,7 +71,7 @@ public class OAuthExchangeService {
                     + "&scope=read:user%20user:email";
 
             case "GOOGLE":
-                if (googleClientId == null || googleClientId.isBlank() || googleClientId.contains("VOTRE_")) {
+                if (googleClientId == null || googleClientId.isBlank() || googleClientId.contains("VOTRE_") || googleClientId.contains("YOUR_")) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Google Client ID non configuré dans application.properties");
                 }

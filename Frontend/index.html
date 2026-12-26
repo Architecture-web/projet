@@ -77,6 +77,7 @@
     }
   </style>
   <link rel="stylesheet" href="skillquest.css">
+  <script src="session.js"></script>
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col subtle-grid selection:bg-slate-900 selection:text-white">
 
@@ -768,6 +769,11 @@
 
     <form onsubmit="handleResetPassword(event)" class="mt-4 space-y-3.5">
       <div>
+        <label for="resetEmailInput" class="block text-xs font-medium text-slate-700 mb-1">Adresse e-mail du compte</label>
+        <input type="email" id="resetEmailInput" required maxlength="120" placeholder="prenom.nom@esprit.tn" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+      </div>
+
+      <div>
         <label for="resetTokenInput" class="block text-xs font-medium text-slate-700 mb-1">Code à 6 chiffres reçu par e-mail</label>
         <input type="text" id="resetTokenInput" required placeholder="123456" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-slate-900">
       </div>
@@ -784,111 +790,6 @@
       <button type="submit" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs transition-colors shadow-sm">
         Mettre à jour le mot de passe
       </button>
-    </form>
-  </dialog>
-
-  <!-- RESPONSIVE DIALOG: REAL OAUTH CONSENT / CONFIRMATION POPUP (GOOGLE, GITHUB, MICROSOFT) -->
-  <dialog id="oauthConsentModal" class="bg-white rounded-2xl p-5 sm:p-7 max-w-md w-[92vw] sm:w-full border border-slate-200 shadow-2xl m-auto text-left">
-    <!-- Header with Provider Brand -->
-    <div class="flex items-start justify-between pb-4 border-b border-slate-100">
-      <div class="flex items-center space-x-3">
-        <div id="oauthHeaderLogo" class="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center p-2">
-          <!-- Injected SVG -->
-        </div>
-        <div>
-          <h2 id="oauthHeaderTitle" class="text-base font-bold text-slate-900">Connexion avec Google</h2>
-          <p id="oauthHeaderSubtitle" class="text-xs text-slate-500">Autoriser l'accès à SkillQuest</p>
-        </div>
-      </div>
-      <button onclick="closeDialog('oauthConsentModal')" class="p-1 text-slate-400 hover:text-slate-600 rounded">
-        <i data-lucide="x" class="w-4 h-4"></i>
-      </button>
-    </div>
-
-    <!-- Scopes / Permissions notice -->
-    <div class="my-4 p-3 bg-slate-50 border border-slate-100 rounded-xl text-xs text-slate-600 space-y-1.5">
-      <div class="font-semibold text-slate-800 flex items-center space-x-1.5">
-        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
-        <span>Autorisations demandées :</span>
-      </div>
-      <ul class="list-disc list-inside text-[11px] text-slate-500 space-y-0.5">
-        <li>Consulter votre nom et adresse e-mail principale</li>
-        <li>Synchroniser votre avatar de profil</li>
-        <li>Redirection sécurisée vers votre tableau de bord</li>
-      </ul>
-    </div>
-
-    <!-- Interactive Account Selector & Input -->
-    <form onsubmit="confirmOAuthAccount(event)" class="space-y-4">
-      <input type="hidden" id="oauthCurrentProvider" value="GOOGLE">
-
-      <!-- Preset Account Card (Clickable) -->
-      <div class="border border-slate-200 hover:border-slate-300 rounded-xl p-3 bg-white flex items-center justify-between cursor-pointer transition-colors shadow-xs" onclick="usePresetAccount()">
-        <div class="flex items-center space-x-3">
-          <img id="oauthPresetAvatar" src="https://api.dicebear.com/7.x/bottts/svg?seed=alex" alt="Avatar" class="w-9 h-9 rounded-full bg-slate-100 object-cover">
-          <div>
-            <div id="oauthPresetName" class="text-xs font-bold text-slate-900">Alex GoogleDev</div>
-            <div id="oauthPresetEmail" class="text-[11px] text-slate-500">alex.dev@gmail.com</div>
-          </div>
-        </div>
-        <span class="text-[11px] font-semibold text-blue-600 font-mono">Sélectionné</span>
-      </div>
-
-      <!-- Option to customize real account details -->
-      <details class="text-xs text-slate-600 group">
-        <summary class="cursor-pointer font-medium text-slate-700 hover:text-slate-900 flex items-center justify-between py-1">
-          <span>Utiliser un autre e-mail / compte réel</span>
-          <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform group-open:rotate-180"></i>
-        </summary>
-        <div class="pt-3 space-y-3">
-          <div>
-            <label class="block text-[11px] font-medium text-slate-700 mb-1">Votre E-mail réel</label>
-            <input type="email" id="oauthCustomEmail" placeholder="votre.email@exemple.com" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[11px] font-medium text-slate-700 mb-1">Prénom</label>
-              <input type="text" id="oauthCustomFirst" placeholder="Prénom" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
-            </div>
-            <div>
-              <label class="block text-[11px] font-medium text-slate-700 mb-1">Nom</label>
-              <input type="text" id="oauthCustomLast" placeholder="Nom" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
-            </div>
-          </div>
-        </div>
-      </details>
-
-      <!-- Role Selection for OAuth Account -->
-      <div class="pt-2">
-        <label class="block text-[11px] font-medium text-slate-700 mb-1.5">Type de profil sur SkillQuest</label>
-        <div class="grid grid-cols-2 gap-2">
-          <label class="flex items-center space-x-2 border border-slate-200 p-2.5 rounded-lg cursor-pointer hover:bg-slate-50 transition-colors">
-            <input type="radio" name="oauthRole" value="ROLE_STUDENT" checked class="text-slate-900 focus:ring-0">
-            <div class="text-[11px]">
-              <div class="font-bold text-slate-900">Étudiant</div>
-              <div class="text-[10px] text-slate-500">Cours &amp; Sandbox</div>
-            </div>
-          </label>
-          <label class="flex items-center space-x-2 border border-slate-200 p-2.5 rounded-lg cursor-pointer hover:bg-slate-50 transition-colors">
-            <input type="radio" name="oauthRole" value="ROLE_RECRUITER" class="text-slate-900 focus:ring-0">
-            <div class="text-[11px]">
-              <div class="font-bold text-slate-900">Entreprise</div>
-              <div class="text-[10px] text-slate-500">Recruteur IT</div>
-            </div>
-          </label>
-        </div>
-      </div>
-
-      <!-- Action Buttons -->
-      <div class="pt-3 flex items-center justify-end space-x-2">
-        <button type="button" onclick="closeDialog('oauthConsentModal')" class="px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 transition-colors">
-          Annuler
-        </button>
-        <button type="submit" id="oauthSubmitBtn" class="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-sm transition-all flex items-center space-x-1.5">
-          <i data-lucide="check" class="w-3.5 h-3.5"></i>
-          <span>Confirmer et Se Connecter</span>
-        </button>
-      </div>
     </form>
   </dialog>
 
@@ -954,20 +855,8 @@
       setTimeout(() => toast.classList.add('hidden'), 4000);
     }
 
-    // Une session n'existe que si le jeton est present et non expire.
-    function hasValidSession() {
-      const token = localStorage.getItem('skillquest_token');
-      if (!token || !localStorage.getItem('skillquest_user')) return false;
-      try {
-        const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-        return !(payload.exp && payload.exp * 1000 < Date.now());
-      } catch (e) {
-        return false;
-      }
-    }
-
     function updateNavUI() {
-      if (!hasValidSession()) {
+      if (!Session.isValid()) {
         localStorage.removeItem('skillquest_user');
         localStorage.removeItem('skillquest_token');
         localStorage.removeItem('skillquest_refresh');
@@ -1116,81 +1005,22 @@
       }
     }
 
-    // Authentification Sociale OAuth Réelle (Google & GitHub)
-    function handleSocialAuth(provider) {
+    // Authentification Google / GitHub : redirection seulement si le fournisseur est configuré côté serveur
+    async function handleSocialAuth(provider) {
       const prov = provider.toLowerCase();
-      showToast(`Redirection vers la page officielle de validation ${provider}...`);
-      
+      try {
+        const status = await (await fetch(`${API_BASE_URL}/oauth/status`)).json();
+        if (!status[prov]) {
+          showToast(`Connexion ${provider} non configurée sur ce serveur : utilisez votre e-mail.`);
+          return;
+        }
+      } catch (err) {
+        showToast('Service d\'authentification indisponible.');
+        return;
+      }
       closeDialog('loginModal');
       closeDialog('registerModal');
-
-      // Navigation directe vers l'autorisation officielle (non bloquée par Firefox)
-      window.location.href = `http://localhost:8081/api/auth/oauth/${prov}/authorize`;
-    }
-
-    function usePresetAccount() {
-      document.getElementById('oauthCustomEmail').value = '';
-      document.getElementById('oauthCustomFirst').value = '';
-      document.getElementById('oauthCustomLast').value = '';
-      showToast("Compte présélectionné activé");
-    }
-
-    async function confirmOAuthAccount(e) {
-      e.preventDefault();
-      const provider = document.getElementById('oauthCurrentProvider').value;
-      const config = OAUTH_PRESETS[provider] || OAUTH_PRESETS.GOOGLE;
-
-      const customEmail = document.getElementById('oauthCustomEmail').value.trim();
-      const customFirst = document.getElementById('oauthCustomFirst').value.trim();
-      const customLast = document.getElementById('oauthCustomLast').value.trim();
-
-      const selectedRole = document.querySelector('input[name="oauthRole"]:checked')?.value || "ROLE_STUDENT";
-
-      const finalEmail = customEmail || config.defaultEmail;
-      const finalFirst = customFirst || config.firstName;
-      const finalLast = customLast || config.lastName;
-      const finalAvatar = customEmail
-        ? `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(finalEmail)}`
-        : config.avatar;
-
-      const payload = {
-        provider: provider,
-        providerId: `${provider.toLowerCase()}_${Date.now().toString().slice(-7)}`,
-        email: finalEmail,
-        firstName: finalFirst,
-        lastName: finalLast,
-        avatarUrl: finalAvatar,
-        role: selectedRole
-      };
-
-      const btn = document.getElementById('oauthSubmitBtn');
-      btn.disabled = true;
-      btn.innerHTML = `<span>Validation avec ${config.brandName}...</span>`;
-
-      try {
-        const res = await fetch(`${API_BASE_URL}/social`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || `Échec de l'authentification avec ${provider}`);
-
-        localStorage.setItem('skillquest_token', data.accessToken);
-        localStorage.setItem('skillquest_refresh', data.refreshToken);
-        localStorage.setItem('skillquest_user', JSON.stringify(data));
-
-        closeDialog('oauthConsentModal');
-        updateNavUI();
-        performRedirect(data);
-      } catch (err) {
-        showToast(err.message);
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i><span>Confirmer et Se Connecter</span>`;
-        lucide.createIcons();
-      }
+      window.location.href = `${API_BASE_URL}/oauth/${prov}/authorize`;
     }
 
     // Mot de passe oublié
@@ -1215,8 +1045,9 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || "Erreur de traitement");
 
+        document.getElementById('resetEmailInput').value = email;
         lastGeneratedResetToken = '';
-        successMsg.innerHTML = `<strong>Code envoyé :</strong> un code à 6 chiffres a été envoyé à <em>${email}</em>. Il expire dans 15 minutes.`;
+        successMsg.textContent = `${data.message} Le code à 6 chiffres expire dans 15 minutes.`;
         successBox.classList.remove('hidden');
       } catch (err) {
         errText.textContent = err.message;
@@ -1293,6 +1124,7 @@
       errBox.classList.add('hidden');
 
       const payload = {
+        email: document.getElementById('resetEmailInput').value.trim(),
         token: document.getElementById('resetTokenInput').value.trim(),
         newPassword: document.getElementById('resetNewPassword').value,
       };
@@ -1316,10 +1148,8 @@
       }
     }
 
-    function logout() {
-      localStorage.removeItem('skillquest_token');
-      localStorage.removeItem('skillquest_refresh');
-      localStorage.removeItem('skillquest_user');
+    async function logout() {
+      await Session.logout();
       updateNavUI();
       showToast('Session fermée.');
     }
@@ -1363,7 +1193,7 @@
                 token: token,
                 refresh: refresh,
                 user: userStr
-              }, '*');
+              }, window.location.origin);
               window.close();
               return;
             } catch (e) {
@@ -1390,6 +1220,7 @@
     }
 
     window.addEventListener('message', (event) => {
+      if (event.origin !== window.location.origin) return;
       if (event.data && event.data.type === 'SKILLQUEST_OAUTH_SUCCESS') {
         const { token, refresh, user } = event.data;
         localStorage.setItem('skillquest_token', token);
@@ -1407,8 +1238,25 @@
       }
     });
 
-    updateNavUI();
-    checkOAuthUrlParams();
+    // Lien « réinitialiser mon mot de passe » reçu par e-mail
+    function checkResetLink() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('reset_token');
+      if (!code) return;
+      window.history.replaceState({}, document.title, window.location.pathname);
+      document.getElementById('resetTokenInput').value = code;
+      document.getElementById('resetEmailInput').value = params.get('email') || '';
+      openDialog('resetPasswordModal');
+    }
+
+    (async () => {
+      // Jeton d'accès expiré mais session encore renouvelable : on ne déconnecte pas l'utilisateur
+      if (!Session.isValid() && localStorage.getItem('skillquest_refresh')) await Session.refresh(Session.token());
+      updateNavUI();
+      checkOAuthUrlParams();
+      checkResetLink();
+    })();
+    window.addEventListener('pageshow', e => { if (e.persisted) updateNavUI(); });
   </script>
 </body>
 </html>

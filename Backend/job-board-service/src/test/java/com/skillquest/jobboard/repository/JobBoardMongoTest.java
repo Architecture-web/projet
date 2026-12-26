@@ -39,7 +39,7 @@ import org.springframework.test.context.TestPropertySource;
  */
 @DataMongoTest
 @TestPropertySource(properties = {
-        "spring.data.mongodb.uri=mongodb://localhost:27017/skillquest_jobs_it",
+        "spring.data.mongodb.uri=mongodb://root:rootpassword@localhost:27017/skillquest_jobs_it?authSource=admin",
         "spring.data.mongodb.auto-index-creation=true"
 })
 class JobBoardMongoTest {

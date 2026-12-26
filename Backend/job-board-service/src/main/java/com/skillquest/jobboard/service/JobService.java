@@ -68,6 +68,7 @@ public class JobService {
                 cleanSkills(request.requiredSkills()), request.minimumXP());
         job.setApplicationDeadline(request.applicationDeadline());
         job.setWorkMode(request.workMode());
+        applyChosenPosition(job, request);
         if (!admin) {
             job.submitForReview();
         }
@@ -220,6 +221,7 @@ public class JobService {
         job.update(request.companyName().trim(), request.title().trim(), request.description().trim(),
                 request.location().trim(), contractType, cleanSkills(request.requiredSkills()), request.minimumXP(),
                 request.applicationDeadline(), request.workMode());
+        applyChosenPosition(job, request);
         return JobResponse.from(jobs.save(job));
     }
 
@@ -269,6 +271,13 @@ public class JobService {
     public void assertCanManage(JobPosting job, String requesterId, boolean admin) {
         if (!admin && !job.getRecruiterId().equals(requesterId)) {
             throw new ForbiddenException("Cette offre appartient à un autre recruteur");
+        }
+    }
+
+    /** La position placée à la main sur la carte prime sur le géocodage automatique du lieu. */
+    private static void applyChosenPosition(JobPosting job, CreateJobRequest request) {
+        if (request.latitude() != null && request.longitude() != null) {
+            job.setCoordinates(request.latitude(), request.longitude());
         }
     }
 

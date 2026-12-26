@@ -9,6 +9,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.UUID;
@@ -48,6 +49,8 @@ public class GamificationClient {
             ResponseEntity<String> response = restTemplate.postForEntity(endpoint, entity, String.class);
             log.info("[REST Synchrone] Réponse reçue de gamification-service : Status {}", response.getStatusCode());
             return response.getStatusCode().is2xxSuccessful();
+        } catch (HttpClientErrorException.Conflict ex) {
+            return true; // profil déjà créé par un essai précédent
         } catch (Exception ex) {
             log.warn("[REST Synchrone] Le service de gamification est temporairement injoignable ({}) : {}. Traitement en mode tolérant aux pannes.",
                 endpoint, ex.getMessage());

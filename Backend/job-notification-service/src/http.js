@@ -7,7 +7,7 @@ const MAX_PAGE_SIZE = 100;
  * API HTTP du service : santé, historique des notifications de l'utilisateur connecté, marquage comme lue.
  * Les JWT sont émis par auth-service (HS512, secret partagé) ; l'identifiant de l'utilisateur est le champ sub.
  */
-export function createApp({ store, jwtSecret, allowedOrigins = [], logger = console }) {
+export function createApp({ store, jwtSecret, revokedTokens = new Map(), allowedOrigins = [], logger = console }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '10kb' }));
@@ -38,6 +38,9 @@ export function createApp({ store, jwtSecret, allowedOrigins = [], logger = cons
       const payload = jwt.verify(token, jwtSecret, { algorithms: ['HS512'] });
       if (!payload.sub) {
         throw new Error('sub manquant');
+      }
+      if (payload.jti && revokedTokens.has(payload.jti)) {
+        throw new Error('session fermée');
       }
       req.user = { id: String(payload.sub), roles: Array.isArray(payload.roles) ? payload.roles : [] };
       next();

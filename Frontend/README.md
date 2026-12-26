@@ -6,12 +6,8 @@ Ce dossier contient l'interface Web client de la plateforme **SkillQuest**, int�
 - **`index.html` (Landing Page & Portails d'Authentification) :**
   - Catalogue de cours et aperçu sandbox d'exécution de code Docker.
   - Modales d'inscription (`POST /api/auth/register`) et connexion classique (`POST /api/auth/login`).
-  - **Popup de Confirmation OAuth Interactif (`#oauthConsentModal`) :**
-    - S'ouvre lors du clic sur Google ou GitHub.
-    - Affiche la demande de consentement réaliste avec permissions et compte recommandé.
-    - Permet de confirmer en 1 clic ou de saisir n'importe quel **e-mail/nom réel** et de choisir son rôle (**Étudiant** ou **Entreprise/Recruteur**).
-    - Envoie les données vers `POST /api/auth/social`, enregistre les jetons JWT et déclenche la redirection automatique.
-  - **Mot de passe oublié & réinitialisation :** Formulaires avec token sécurisé d'1 heure.
+  - **Google / GitHub :** redirection vers le fournisseur, seulement si ses identifiants sont configurés dans `auth-service`.
+  - **Mot de passe oublié & réinitialisation :** code à 6 chiffres reçu par e-mail, valable 15 minutes.
 
 - **`dashboard-student.html` (Espace Étudiant) :**
   - Tableau de bord complet : progression sur les cours d'algorithmique et microservices.
@@ -23,6 +19,13 @@ Ce dossier contient l'interface Web client de la plateforme **SkillQuest**, int�
   - Vivier de développeurs qualifiés par leurs résultats de code en temps réel sur Docker.
   - Fiches candidats avec score sandbox, pile technique (Java, Go, Python, Spring, PostgreSQL) et bouton de contact/invitation.
   - Gestion des épreuves techniques et statistiques de recrutement.
+
+- **`dashboard-admin.html`**, **`quiz.html`** : administration et mini-jeu de quiz.
+- **`jobs-student.html`**, **`jobs-recruiter.html`** : Job Board complet (carte, compétences manquantes, vivier de talents, agenda).
+- **`session.js`** : session commune à toutes les pages (renouvellement du jeton, déconnexion).
+
+> Ces fichiers sont copiés dans `Backend/auth-service/src/main/resources/static/`. Après une modification :
+> `cp Frontend/*.{html,js,css} Backend/auth-service/src/main/resources/static/`
 
 ## 💻 Comment Lancer la Landing Page
 Vous pouvez ouvrir directement le fichier `index.html` dans votre navigateur ou démarrer un serveur web local léger :

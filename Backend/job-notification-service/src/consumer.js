@@ -7,7 +7,7 @@ import { InvalidEventError } from './events.js';
  * job.match.found sur l'exchange skillquest.events) et sait publier NotificationDispatchedEvent.
  * Si RabbitMQ est arrêté ou se coupe, la connexion est retentée toutes les 5 secondes.
  */
-export function startConsumer({ config, handler, statusHandler, invitationHandler, logger = console, retryDelayMs = 5000 }) {
+export function startConsumer({ config, handler, statusHandler, invitationHandler, tokenRevokedHandler, logger = console, retryDelayMs = 5000 }) {
   const { messaging } = config;
   let connection = null;
   let channel = null;
@@ -46,6 +46,13 @@ export function startConsumer({ config, handler, statusHandler, invitationHandle
         await channel.bindQueue(messaging.invitationQueue, messaging.exchange, messaging.invitationRoutingKey);
         await channel.consume(messaging.invitationQueue, msg => onMessage(channel, msg, invitationHandler));
         logger.info(`[rabbitmq] à l'écoute de ${messaging.invitationQueue} (${messaging.invitationRoutingKey})`);
+      }
+
+      if (tokenRevokedHandler) {
+        // File temporaire propre à cette instance : chacune doit connaître tous les jetons révoqués
+        const { queue } = await channel.assertQueue('', { exclusive: true, autoDelete: true });
+        await channel.bindQueue(queue, messaging.exchange, 'auth.token.revoked');
+        await channel.consume(queue, msg => onMessage(channel, msg, tokenRevokedHandler));
       }
     } catch (err) {
       logger.warn(`[rabbitmq] connexion impossible (${err.message}), nouvelle tentative dans ${retryDelayMs / 1000} s`);

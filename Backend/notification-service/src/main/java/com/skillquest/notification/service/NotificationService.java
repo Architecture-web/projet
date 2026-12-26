@@ -14,6 +14,7 @@ import com.skillquest.notification.email.EmailService;
 import com.skillquest.notification.messaging.BadgeUnlockedEvent;
 import com.skillquest.notification.messaging.NotificationDispatchPublisher;
 import com.skillquest.notification.messaging.NotificationDispatchedEvent;
+import com.skillquest.notification.messaging.UserRegisteredEvent;
 import com.skillquest.notification.realtime.NotificationWebSocketHandler;
 import com.skillquest.notification.repository.NotificationRepository;
 
@@ -29,6 +30,9 @@ public class NotificationService {
 
     static final String BADGE_TYPE = "BADGE_UNLOCKED";
     static final String BADGE_TITLE = "Nouveau badge débloqué !";
+
+    static final String WELCOME_TYPE = "WELCOME";
+    static final String WELCOME_TITLE = "Bienvenue sur SkillQuest !";
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
@@ -75,6 +79,23 @@ public class NotificationService {
         } else {
             log.info("Badge {} for {} saved in history only: no live session and no e-mail address",
                     event.badgeCode(), event.userId());
+        }
+    }
+
+    /** Message de bienvenue : une entrée d'historique et un e-mail, une seule fois par compte. */
+    public void onUserRegistered(UserRegisteredEvent event) {
+        if (event.eventId() == null || event.userId() == null) {
+            throw new IllegalArgumentException("UserRegisteredEvent sans eventId ou userId");
+        }
+        if (repository.existsBySourceEventId(event.eventId())) {
+            log.info("Registration event {} already handled, skipped", event.eventId());
+            return;
+        }
+        String message = "Bonjour " + event.fullName() + ", votre compte SkillQuest a bien été créé.";
+        repository.save(new UserNotification(event.userId(), event.eventId(), WELCOME_TYPE, WELCOME_TITLE, message,
+                Instant.now()));
+        if (event.email() != null && !event.email().isBlank()) {
+            emails.sendDirect(event.email(), WELCOME_TITLE, message);
         }
     }
 

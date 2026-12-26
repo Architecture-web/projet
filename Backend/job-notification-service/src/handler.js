@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { isReservedTestAddress } from './addresses.js';
-import { parseJobMatchEvent, parseStatusChangedEvent, parseTalentInvitedEvent } from './events.js';
+import { InvalidEventError, parseJobMatchEvent, parseStatusChangedEvent, parseTalentInvitedEvent } from './events.js';
 import {
   describeJobMatch, describeStatusChange, describeTalentInvited, isNotifiableStatus, renderJobMatchEmail,
   renderStatusChangedEmail, renderTalentInvitedEmail
@@ -199,5 +199,21 @@ export function createTalentInvitedHandler({ store, mailer, frontendUrl, publish
       logger.error(`[notification] NotificationDispatchedEvent non publié : ${err.message}`);
     }
     return { status: 'SENT' };
+  };
+}
+
+/** Mémorise les jetons révoqués jusqu'à leur expiration (liste en mémoire, perdue au redémarrage). */
+export function createTokenRevokedHandler(revokedTokens, now = Date.now) {
+  return async event => {
+    const expiresAt = Date.parse(event?.expiresAt);
+    if (!event?.jti || Number.isNaN(expiresAt)) {
+      throw new InvalidEventError('TokenRevokedEvent sans jti ou expiresAt');
+    }
+    for (const [jti, expiry] of revokedTokens) {
+      if (expiry < now()) {
+        revokedTokens.delete(jti);
+      }
+    }
+    revokedTokens.set(event.jti, expiresAt);
   };
 }

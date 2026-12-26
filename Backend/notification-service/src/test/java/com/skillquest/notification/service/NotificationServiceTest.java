@@ -20,6 +20,7 @@ import com.skillquest.notification.email.EmailService;
 import com.skillquest.notification.messaging.BadgeUnlockedEvent;
 import com.skillquest.notification.messaging.NotificationDispatchPublisher;
 import com.skillquest.notification.messaging.NotificationDispatchedEvent;
+import com.skillquest.notification.messaging.UserRegisteredEvent;
 import com.skillquest.notification.realtime.NotificationWebSocketHandler;
 import com.skillquest.notification.repository.NotificationRepository;
 
@@ -49,6 +50,18 @@ class NotificationServiceTest {
         when(repository.save(any(UserNotification.class))).thenAnswer(inv -> inv.getArgument(0));
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
         service = new NotificationService(repository, live, emails, authClient, publisher, mapper);
+    }
+
+    @Test
+    void aNewAccountIsWelcomedOnlyOnce() {
+        UserRegisteredEvent event = new UserRegisteredEvent("evt_auth_1", USER, "lina@esprit.tn", "Lina Ben", "ROLE_STUDENT");
+        when(repository.existsBySourceEventId("evt_auth_1")).thenReturn(false, true);
+
+        service.onUserRegistered(event);
+        service.onUserRegistered(event);
+
+        verify(repository).save(any(UserNotification.class));
+        verify(emails).sendDirect(org.mockito.ArgumentMatchers.eq("lina@esprit.tn"), anyString(), anyString());
     }
 
     @Test

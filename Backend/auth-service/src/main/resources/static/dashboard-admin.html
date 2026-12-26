@@ -50,6 +50,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link rel="stylesheet" href="skillquest.css">
+  <script src="session.js"></script>
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col">
 
@@ -231,9 +232,9 @@
     const toLocalInput = iso => { if (!iso) return ''; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
     const toIso = v => v ? new Date(v).toISOString() : null;
 
-    function logout() {
-      ['skillquest_token', 'skillquest_refresh', 'skillquest_user'].forEach(k => localStorage.removeItem(k));
-      window.location.href = 'index.html';
+    async function logout() {
+      await Session.logout();
+      window.location.replace('index.html');
     }
 
     function toast(message, ok = true) {
@@ -244,10 +245,10 @@
     }
 
     async function api(path, options = {}) {
-      const headers = { 'Authorization': 'Bearer ' + token };
+      const headers = {};
       if (options.body) headers['Content-Type'] = 'application/json';
       let res;
-      try { res = await fetch(GAMIFICATION_API + path, { ...options, headers }); }
+      try { res = await Session.authFetch(GAMIFICATION_API + path, { ...options, headers }); }
       catch (e) { throw new Error('Service de gamification indisponible (' + GAMIFICATION_API + ')'); }
       if (res.status === 401) throw new Error('Session expirée : reconnectez-vous.');
       if (res.status === 403) throw new Error('Action réservée aux administrateurs.');
@@ -395,10 +396,10 @@
       if (name === 'stats') loadJobStats();
     }
     async function jobApi(path, options = {}) {
-      const headers = { 'Authorization': 'Bearer ' + token, ...(options.headers || {}) };
+      const headers = { ...(options.headers || {}) };
       if (options.body) headers['Content-Type'] = 'application/json';
       let res;
-      try { res = await fetch(JOB_API + path, { ...options, headers }); }
+      try { res = await Session.authFetch(JOB_API + path, { ...options, headers }); }
       catch (e) { throw new Error('Service Job Board indisponible (' + JOB_API + ').'); }
       if (!res.ok) {
         let detail = ''; try { const b = await res.json(); detail = b.detail || b.message || b.error || ''; } catch (e) { /* pas de corps */ }
@@ -734,7 +735,7 @@
     async function playerName(userId) {
       if (nameCache[userId] !== undefined) return nameCache[userId];
       try {
-        const res = await fetch(AUTH_API + '/api/auth/users/' + userId + '/summary');
+        const res = await Session.authFetch(AUTH_API + '/api/auth/users/' + userId + '/summary');
         const u = res.ok ? await res.json() : null;
         nameCache[userId] = u ? (u.fullName || u.email) : null;
       } catch (e) { nameCache[userId] = null; }

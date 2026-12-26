@@ -7,6 +7,7 @@ import com.skillquest.jobboard.config.JobBoardProperties;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -24,11 +25,13 @@ public class AuthClient {
 
     private final RestClient restClient;
 
-    public AuthClient(JobBoardProperties props) {
+    public AuthClient(JobBoardProperties props,
+                      @Value("${INTERNAL_API_KEY:skillquest-dev-internal-key}") String internalKey) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout((int) props.auth().connectTimeout().toMillis());
         factory.setReadTimeout((int) props.auth().readTimeout().toMillis());
-        this.restClient = RestClient.builder().baseUrl(props.auth().baseUrl()).requestFactory(factory).build();
+        this.restClient = RestClient.builder().baseUrl(props.auth().baseUrl()).requestFactory(factory)
+                .defaultHeader("X-Internal-Key", internalKey).build();
     }
 
     /**

@@ -1,7 +1,7 @@
 import { loadConfig } from './config.js';
 import { startConsumer } from './consumer.js';
 import { startEurekaRegistration } from './eureka.js';
-import { createJobMatchHandler, createStatusChangedHandler, createTalentInvitedHandler } from './handler.js';
+import { createJobMatchHandler, createStatusChangedHandler, createTalentInvitedHandler, createTokenRevokedHandler } from './handler.js';
 import { createApp } from './http.js';
 import { createMailer, isRealSmtp } from './mailer.js';
 import { createMongoStore } from './store.js';
@@ -35,11 +35,15 @@ const invitationHandler = createTalentInvitedHandler({
   skipTestAddresses: isRealSmtp(config.smtp),
   publishDispatched: event => consumer.publishDispatched(event)
 });
-consumer = startConsumer({ config, handler, statusHandler, invitationHandler });
+// Jetons révoqués à la déconnexion (auth-service) : identifiant du jeton -> date d'expiration
+const revokedTokens = new Map();
+const tokenRevokedHandler = createTokenRevokedHandler(revokedTokens);
+consumer = startConsumer({ config, handler, statusHandler, invitationHandler, tokenRevokedHandler });
 
 const app = createApp({
   store,
   jwtSecret: config.jwtSecret,
+  revokedTokens,
   allowedOrigins: ['http://localhost:8081', 'http://localhost:8085', 'http://localhost:3000', 'http://localhost:5500']
 });
 let eureka = null;

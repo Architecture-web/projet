@@ -47,6 +47,14 @@ public class User {
 
     private Instant verificationCodeExpiry;
 
+    /** Profil joueur créé dans gamification-service (vrai par défaut pour les comptes antérieurs à cette colonne). */
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private Boolean profileSynced = false;
+
+    /** UserRegisteredEvent confirmé par RabbitMQ. */
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private Boolean registrationPublished = false;
+
     @Column(nullable = false)
     private Integer reportCount = 0;
 
@@ -189,6 +197,14 @@ public class User {
 
     public void setVerificationCodeExpiry(Instant verificationCodeExpiry) {
         this.verificationCodeExpiry = verificationCodeExpiry;
+    }
+
+    public Boolean getProfileSynced() {
+        return profileSynced;
+    }
+
+    public Boolean getRegistrationPublished() {
+        return registrationPublished;
     }
 
     public Integer getReportCount() {
