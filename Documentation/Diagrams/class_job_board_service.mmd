@@ -4,13 +4,16 @@ classDiagram
         +String recruiterId
         +String companyName
         +String jobTitle
+        +String description
         +String location
         +ContractType contractType
         +List~String~ requiredSkills
         +Integer minimumRequiredXP
-        +Boolean isOpen
-        +DateTime postedAt
+        +boolean open
+        +Instant postedAt
         +closeJob()
+        +reopen()
+        +update(...)
     }
 
     class JobApplication {
@@ -21,16 +24,48 @@ classDiagram
         +Integer verifiedCandidateXP
         +List~String~ verifiedBadges
         +Integer matchingScore
-        +DateTime appliedAt
+        +Instant appliedAt
         +updateStatus(newStatus)
     }
 
     class CandidateMatchingProfile {
         +String candidateId
-        +Integer totalXP
+        +int totalXP
+        +List~String~ verifiedBadges
+        +Set~String~ verifiedSkillTags
+        +calculateMatch(jobPosting) int
+        +countMatchedSkills(jobPosting) int
+        +meetsMinimumXP(jobPosting) boolean
+    }
+
+    class CandidateProfileSnapshot {
+        +String candidateId
+        +int totalXP
+        +List~String~ verifiedBadges
         +List~String~ verifiedSkillTags
-        +calculateMatch(jobPosting) Integer
+        +Instant updatedAt
+    }
+
+    class ContractType {
+        <<enumeration>>
+        CDI
+        CDD
+        INTERNSHIP
+        APPRENTICESHIP
+        FREELANCE
+    }
+
+    class ApplicationStatus {
+        <<enumeration>>
+        UNDER_REVIEW
+        INTERVIEW
+        ACCEPTED
+        REJECTED
+        WITHDRAWN
     }
 
     JobPosting "1" --> "*" JobApplication : recoit
+    JobPosting --> ContractType
+    JobApplication --> ApplicationStatus
     JobApplication ..> CandidateMatchingProfile : evalue_avec
+    CandidateProfileSnapshot ..> CandidateMatchingProfile : reconstruit_en_secours

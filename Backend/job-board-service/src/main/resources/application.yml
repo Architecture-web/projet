@@ -1,0 +1,109 @@
+server:
+  port: ${PORT:8085}
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: job-board-service
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://root:rootpassword@localhost:27017/skillquest_jobs?authSource=admin}
+      # Crée les index (texte, unicité des candidatures) au démarrage
+      auto-index-creation: true
+  rabbitmq:
+    # Accepte directement une URI amqp://user:pass@host:port
+    addresses: ${RABBITMQ_URI:amqp://guest:guest@localhost:5672}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2.0
+
+jobboard:
+  gamification:
+    # Communication synchrone REST (AWD Exigence 1)
+    base-url: ${GAMIFICATION_SERVICE_URL:http://localhost:8084}
+    connect-timeout: 2s
+    read-timeout: 5s
+  auth:
+    # Retrouve le nom et l'e-mail des étudiants à notifier (GET /api/auth/users/{id}/summary)
+    base-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+    connect-timeout: 2s
+    read-timeout: 5s
+  course:
+    # Communication synchrone REST vers course-service (Course Content, port 8082) :
+    # GET /api/courses?tag=... pour proposer des cours aux étudiants qui manquent d'une compétence demandée
+    base-url: ${COURSE_SERVICE_URL:http://localhost:8082}
+    connect-timeout: 2s
+    read-timeout: 4s
+    # Nombre maximum de compétences manquantes pour lesquelles on cherche des cours, et cours proposés par compétence
+    max-skills: 5
+    courses-per-skill: 3
+  geocoding:
+    # Place le lieu des offres sur la carte (Nominatim / OpenStreetMap : gratuit, sans clé API).
+    # Règles d'usage de Nominatim : User-Agent qui identifie l'application, une requête par seconde au plus.
+    enabled: ${GEOCODING_ENABLED:true}
+    base-url: ${GEOCODING_URL:https://nominatim.openstreetmap.org}
+    user-agent: SkillQuest-JobBoard/1.0 (projet etudiant, microservice job-board)
+    connect-timeout: 2s
+    read-timeout: 4s
+    min-interval: 1100ms
+    # Pays où chercher (codes ISO séparés par des virgules, ex. tn,fr) ; vide = monde entier.
+    # Sans cette limite, « lac » ou « kram » seraient placés n'importe où dans le monde.
+    country-codes: ${GEOCODING_COUNTRIES:tn}
+    # Passage en arrière-plan qui place sur la carte les offres encore sans position
+    initial-delay: PT8S
+    interval: PT2M
+  expiration:
+    # Fermeture automatique des offres dont la date limite de candidature est passée
+    initial-delay: PT5S
+    interval: PT15M
+  notifications:
+    # À la publication d'une offre, prévient par e-mail (via notification-service) les étudiants éligibles
+    enabled: ${NOTIFICATIONS_ENABLED:true}
+    max-recipients: 200
+    # Nombre d'étudiants examinés dans le classement de gamification (50 au maximum côté gamification)
+    leaderboard-size: 50
+  security:
+    # Même secret que auth-service (app.jwt.secret) : les JWT sont signés en HS512.
+    jwt-secret: ${JWT_SECRET:skillquest_super_secret_jwt_key_2026_at_least_256_bits_long_and_robust_security}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:8081,http://localhost:3000,http://localhost:5500,http://127.0.0.1:5500}
+  messaging:
+    exchange: skillquest.events
+    # Publié par job-board-service
+    job-application-submitted-routing-key: job.application.submitted
+    # Publié quand le recruteur change le statut d'une candidature ou que le candidat la retire
+    job-application-status-changed-routing-key: job.application.status_changed
+    # Publié pour chaque étudiant éligible quand une nouvelle offre est publiée (consommé par notification-service)
+    job-match-found-routing-key: job.match.found
+    # Consommé par job-board-service (émis par gamification-service)
+    badge-unlocked-queue: job_board.badge_unlocked.queue
+    badge-unlocked-routing-key: gamification.badge.unlocked
+  search:
+    max-page-size: 100
+    # Nombre maximum d'offres évaluées pour /api/jobs/matched
+    matching-candidate-pool: 500
+
+# Découverte de services : inscription sous le nom JOB-BOARD-SERVICE (EUREKA_ENABLED=false pour couper)
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+    # Le port distingue les instances lancées en parallèle
+    instance-id: ${spring.application.name}:${server.port}
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

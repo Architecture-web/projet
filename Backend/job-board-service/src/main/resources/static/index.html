@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkillQuest — Modules Backend</title>
+<style>
+  :root {
+    --bg: #f5f6fa; --card: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0;
+    --brand: #4f46e5; --brand-dark: #3730a3; --brand-soft: #eef2ff;
+    --ok: #15803d; --ok-soft: #dcfce7; --bad: #b91c1c; --bad-soft: #fee2e2; --warn: #b45309; --warn-soft: #fef3c7;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.45; }
+  button, input, select, textarea { font: inherit; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+  /* ---- Barre des modules ---- */
+  .topbar { background: #0f172a; color: #fff; position: sticky; top: 0; z-index: 10; }
+  .topbar-inner { max-width: 1180px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 20px; }
+  .brand { font-weight: 700; letter-spacing: .2px; white-space: nowrap; padding: 14px 0; }
+  .brand small { font-weight: 400; color: #94a3b8; margin-left: 6px; }
+  .modules { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: thin; }
+  .module-tab { background: none; border: 0; color: #cbd5e1; padding: 15px 14px; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 8px; border-bottom: 3px solid transparent; font-size: .95rem; }
+  .module-tab:hover { color: #fff; background: rgba(255,255,255,.06); }
+  .module-tab[aria-selected="true"] { color: #fff; border-bottom-color: #818cf8; background: rgba(255,255,255,.08); }
+  .module-tab .mine { font-size: .7rem; background: #818cf8; color: #0f172a; border-radius: 999px; padding: 1px 8px; font-weight: 700; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; flex: none; }
+  .dot.up { background: #22c55e; } .dot.down { background: #ef4444; } .dot.unknown { background: #64748b; }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+  .grid { display: grid; gap: 16px; }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
+  .meta div { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+  .meta dt { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .meta dd { margin: 2px 0 0; font-weight: 600; }
+
+  .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: .8rem; font-weight: 600; }
+  .pill.up { background: var(--ok-soft); color: var(--ok); } .pill.down { background: var(--bad-soft); color: var(--bad); } .pill.unknown { background: #e2e8f0; color: #475569; }
+  .chip { display: inline-block; background: var(--brand-soft); color: var(--brand-dark); border-radius: 6px; padding: 1px 8px; font-size: .8rem; margin: 2px 4px 2px 0; }
+  .chip.gray { background: #e2e8f0; color: #334155; }
+
+  .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+  .btn:hover { background: #f1f5f9; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn.primary:hover { background: var(--brand-dark); }
+  .btn.danger { color: var(--bad); }
+  .btn.small { padding: 4px 10px; font-size: .85rem; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  a.link { color: var(--brand); font-weight: 600; text-decoration: none; } a.link:hover { text-decoration: underline; }
+
+  label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 4px; }
+  input, select, textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; background: #fff; color: var(--ink); }
+  textarea { min-height: 84px; resize: vertical; }
+  .row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; }
+  .field { margin-bottom: 12px; }
+
+  .subtabs { display: flex; gap: 6px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
+  .subtab { background: none; border: 0; padding: 10px 14px; cursor: pointer; color: var(--muted); font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+  .subtab[aria-selected="true"] { color: var(--brand-dark); border-bottom-color: var(--brand); }
+
+  .session { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .job { display: grid; gap: 6px; }
+  .job-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .job-title { font-weight: 700; font-size: 1.05rem; margin: 0; }
+  .job-sub { color: var(--muted); font-size: .9rem; }
+  .job-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .score { font-weight: 700; border-radius: 8px; padding: 4px 10px; }
+  .score.high { background: var(--ok-soft); color: var(--ok); } .score.mid { background: var(--warn-soft); color: var(--warn); } .score.low { background: var(--bad-soft); color: var(--bad); }
+  .empty { text-align: center; color: var(--muted); padding: 28px 12px; }
+  .pager { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 14px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; margin-top: 10px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: .75rem; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+  td select { width: auto; padding: 4px 8px; }
+  .note { background: var(--warn-soft); color: #78350f; border-radius: 8px; padding: 10px 12px; font-size: .9rem; }
+
+  #toast { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 8px; z-index: 50; }
+  .toast { background: #0f172a; color: #fff; border-radius: 8px; padding: 10px 14px; max-width: 380px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  .toast.err { background: var(--bad); } .toast.ok { background: var(--ok); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">SkillQuest<small>Backend</small></div>
+    <nav class="modules" id="modules" role="tablist" aria-label="Modules du backend"></nav>
+  </div>
+</header>
+
+<main id="view"></main>
+<div id="toast" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+/* ================= Données des modules (présentation du projet) ================= */
+const AUTH_URL = 'http://localhost:8081';
+const MODULES = [
+  { id: 'auth', name: 'Auth & Identity', short: 'Auth', owner: 'Sabri Boualegui', port: 8081, db: 'PostgreSQL',
+    desc: 'Authentification centralisée, hachage BCrypt, émission des JWT et rôles (RBAC).',
+    links: [['Page web de la plateforme', 'http://localhost:8081/index.html']] },
+  { id: 'course', name: 'Course Content', short: 'Cours', owner: 'Yassine', port: 8082, db: 'MongoDB',
+    desc: 'Catalogue de formation, chapitres, suivi d’avancement, avec recherche et avis.', links: [] },
+  { id: 'events', name: 'Événements et webinaires', short: 'Événements', owner: 'Rayen', port: null, db: null,
+    desc: 'Nouveau module : il remplace l’ancien module Sandbox d’exécution de code.', links: [] },
+  { id: 'gamif', name: 'Gamification & Certification', short: 'Gamification', owner: 'Aziz Toumi', port: 8084, db: 'PostgreSQL',
+    desc: 'Classement, XP, badges et certificats PDF.', links: [['Swagger du module', 'http://localhost:8084/swagger-ui.html']] },
+  { id: 'jobs', name: 'Job Board & Recruitment', short: 'Job Board', owner: 'Aziz Bettaieb', port: 8085, db: 'MongoDB', mine: true,
+    desc: 'Publication d’offres, matching par compétences validées et candidatures.',
+    links: [['Swagger du module', '/swagger-ui.html']] },
+  { id: 'community', name: 'Community', short: 'Community', owner: 'Anas', port: 8086, db: 'MongoDB + Redis',
+    desc: 'Threads d’entraide et alertes temps réel.', links: [] },
+  { id: 'surveys', name: 'Sondages et satisfaction', short: 'Sondages', owner: 'Maimoune', port: null, db: null,
+    desc: 'Nouveau module de sondages et de mesure de satisfaction.', links: [] },
+  { id: 'notif', name: 'Notifications', short: 'Notifications', owner: 'Équipe (commun)', port: 8087, db: 'MongoDB + Redis',
+    desc: 'Module commun de l’équipe, technologie différente de Spring Boot.', links: [] }
+];
+
+const CONTRACTS = { CDI: 'CDI', CDD: 'CDD', INTERNSHIP: 'Stage', PFE: 'PFE', APPRENTICESHIP: 'Alternance', FREELANCE: 'Freelance' };
+const WORK_MODES = { ON_SITE: 'Sur place', HYBRID: 'Hybride', REMOTE: 'Télétravail' };
+const STATUSES = { UNDER_REVIEW: 'En cours d’examen', INTERVIEW: 'Entretien', ACCEPTED: 'Accepté', REJECTED: 'Refusé' };
+
+/* ================= État ================= */
+const state = {
+  module: 'jobs',
+  jobTab: 'offers',
+  token: sessionStorage.getItem('sq_token'),
+  user: JSON.parse(sessionStorage.getItem('sq_user') || 'null'),
+  status: {},          // id -> 'up' | 'down' | 'unknown'
+  page: 0,
+  filters: { q: '', skill: '', location: '', contractType: '', workMode: '' },
+  openApplications: new Set()
+};
+
+/* ================= Utilitaires ================= */
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('fr-FR') : '';
+const isRecruiter = () => !!state.user && state.user.roles.some(r => r === 'ROLE_RECRUITER' || r === 'ROLE_ADMIN');
+const isAdmin = () => !!state.user && state.user.roles.includes('ROLE_ADMIN');
+const isStudent = () => !!state.user && state.user.roles.includes('ROLE_STUDENT');
+
+function toast(message, kind = '') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = message;
+  $('#toast').appendChild(el);
+  setTimeout(() => el.remove(), 4500);
+}
+
+async function api(path, { method = 'GET', body, base = '' } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (state.token && base === '') headers['Authorization'] = 'Bearer ' + state.token;
+  let res;
+  try {
+    res = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch (e) {
+    const err = new Error('Service injoignable : ' + (base || 'job-board-service') + ' ne répond pas.');
+    err.status = 0; throw err;
+  }
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  if (!res.ok) {
+    const err = new Error((data && data.message) || ('Erreur ' + res.status));
+    err.status = res.status;
+    if (res.status === 401 && base === '' && state.token) { logout(false); err.message = 'Session expirée : reconnectez-vous.'; }
+    throw err;
+  }
+  return data;
+}
+
+async function ping(port) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2500);
+  try { await fetch('http://localhost:' + port + '/', { mode: 'no-cors', signal: ctrl.signal, cache: 'no-store' }); return 'up'; }
+  catch { return 'down'; }
+  finally { clearTimeout(timer); }
+}
+
+async function refreshStatuses() {
+  await Promise.all(MODULES.map(async m => {
+    state.status[m.id] = m.port ? await ping(m.port) : 'unknown';
+  }));
+  renderNav();
+  if (state.module !== 'jobs') renderModule();
+}
+
+/* ================= Barre des modules ================= */
+function renderNav() {
+  $('#modules').innerHTML = MODULES.map(m => `
+    <button class="module-tab" role="tab" data-id="${m.id}" aria-selected="${m.id === state.module}">
+      <span class="dot ${state.status[m.id] || 'unknown'}" title="${esc(statusLabel(m.id))}"></span>
+      ${esc(m.short)}${m.mine ? ' <span class="mine">Mon module</span>' : ''}
+    </button>`).join('');
+}
+function statusLabel(id) {
+  const s = state.status[id];
+  return s === 'up' ? 'En ligne' : s === 'down' ? 'Hors ligne' : 'Non vérifié';
+}
+$('#modules').addEventListener('click', e => {
+  const tab = e.target.closest('.module-tab');
+  if (!tab) return;
+  state.module = tab.dataset.id;
+  renderNav(); renderModule();
+});
+
+/* ================= Vue : module générique ================= */
+function renderModule() {
+  const m = MODULES.find(x => x.id === state.module);
+  if (m.id === 'jobs') return renderJobs();
+  const st = state.status[m.id] || 'unknown';
+  $('#view').innerHTML = `
+    <h1>${esc(m.name)}</h1>
+    <p class="sub">${esc(m.desc)}</p>
+    <div class="card">
+      <span class="pill ${st}"><span class="dot ${st}"></span>${esc(statusLabel(m.id))}</span>
+      <dl class="meta">
+        <div><dt>Responsable</dt><dd>${esc(m.owner)}</dd></div>
+        <div><dt>Port</dt><dd>${m.port ? m.port : 'à définir'}</dd></div>
+        <div><dt>Base de données</dt><dd>${esc(m.db || 'à définir')}</dd></div>
+      </dl>
+      ${m.links.length ? m.links.map(l => `<a class="link" href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])} ↗</a>`).join(' &nbsp;·&nbsp; ') : ''}
+      ${st === 'down' ? '<p class="note" style="margin-top:14px">Ce module ne répond pas sur sa machine locale pour le moment (non démarré, ou pas encore développé).</p>' : ''}
+      ${st === 'unknown' ? '<p class="note" style="margin-top:14px">Le port de ce module n’est pas encore défini dans la documentation du projet.</p>' : ''}
+      <p style="margin-top:14px"><button class="btn" id="recheck">Revérifier le statut</button></p>
+    </div>`;
+  $('#recheck').onclick = () => refreshStatuses().then(() => toast('Statuts mis à jour'));
+}
+
+/* ================= Vue : Job Board ================= */
+function renderJobs() {
+  const jobTabs = [['offers', 'Offres'], ['matched', 'Pour moi']];
+  if (isRecruiter()) jobTabs.push(['mine', 'Mes offres']);
+  if (!jobTabs.some(t => t[0] === state.jobTab)) state.jobTab = 'offers';
+
+  $('#view').innerHTML = `
+    <h1>Job Board &amp; Recruitment</h1>
+    <p class="sub">Offres d’emploi, recommandations selon vos badges et candidatures. Module de ${esc(MODULES.find(m => m.id === 'jobs').owner)}.</p>
+    <div class="card session" id="session"></div>
+    <div class="subtabs" role="tablist">
+      ${jobTabs.map(t => `<button class="subtab" role="tab" data-tab="${t[0]}" aria-selected="${t[0] === state.jobTab}">${t[1]}</button>`).join('')}
+    </div>
+    <div id="jobpanel"></div>`;
+  renderSession();
+  $('.subtabs').onclick = e => {
+    const b = e.target.closest('.subtab'); if (!b) return;
+    state.jobTab = b.dataset.tab; renderJobs();
+  };
+  if (state.jobTab === 'offers') renderOffers();
+  else if (state.jobTab === 'matched') renderMatched();
+  else renderMine();
+}
+
+function renderSession() {
+  const el = $('#session');
+  if (state.user) {
+    const roles = state.user.roles.map(r => r.replace('ROLE_', '').toLowerCase()).join(', ');
+    el.innerHTML = `<div><strong>${esc(state.user.fullName || state.user.email)}</strong>
+        <span class="chip">${esc(roles)}</span><span class="job-sub"> ${esc(state.user.email)}</span></div>
+      <button class="btn" id="logout">Se déconnecter</button>`;
+    $('#logout').onclick = () => logout(true);
+  } else {
+    el.innerHTML = `<form id="login" class="row" style="flex:1; min-width: 280px">
+        <div><label for="em">E-mail</label><input id="em" type="email" required autocomplete="username"></div>
+        <div><label for="pw">Mot de passe</label><input id="pw" type="password" required autocomplete="current-password"></div>
+        <div><button class="btn primary" id="loginBtn" type="submit">Se connecter</button></div>
+      </form>
+      <div class="job-sub" style="max-width:300px">La connexion se fait avec votre compte de l’auth-service. La consultation des offres est publique.</div>`;
+    $('#login').onsubmit = async e => {
+      e.preventDefault();
+      const btn = $('#loginBtn'); btn.disabled = true;
+      try {
+        const r = await api('/api/auth/login', { method: 'POST', base: AUTH_URL,
+          body: { email: $('#em').value.trim(), password: $('#pw').value } });
+        if (!r || !r.accessToken) throw new Error('Connexion impossible : ' + ((r && r.message) || 'réponse inattendue'));
+        state.token = r.accessToken;
+        state.user = { email: r.email, fullName: r.fullName, roles: r.roles || [], userId: r.userId };
+        sessionStorage.setItem('sq_token', state.token);
+        sessionStorage.setItem('sq_user', JSON.stringify(state.user));
+        toast('Connecté', 'ok');
+        state.jobTab = isRecruiter() ? 'mine' : 'matched';
+        renderJobs();
+      } catch (err) { toast(err.message, 'err'); btn.disabled = false; }
+    };
+  }
+}
+
+function logout(announce) {
+  state.token = null; state.user = null;
+  sessionStorage.removeItem('sq_token'); sessionStorage.removeItem('sq_user');
+  state.openApplications.clear();
+  if (announce) toast('Déconnecté');
+  if (state.module === 'jobs') { state.jobTab = 'offers'; renderJobs(); }
+}
+
+/* Date limite de candidature (AAAA-MM-JJ) : affichage sans conversion de fuseau */
+const fmtDeadline = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
+function deadlineChip(job) {
+  if (!job.applicationDeadline) return '';
+  const left = job.daysLeft, date = fmtDeadline(job.applicationDeadline);
+  if (left < 0) return `<span class="chip gray">Date limite dépassée (${date})</span>`;
+  return `<span class="chip gray">Date limite : ${date} · ${left === 0 ? 'dernier jour' : left === 1 ? 'demain' : 'encore ' + left + ' jours'}</span>`;
+}
+
+/* « Que me manque-t-il ? » : compétences à acquérir et cours proposés par course-service */
+const LEVELS = { BEGINNER: 'Débutant', INTERMEDIATE: 'Intermédiaire', ADVANCED: 'Avancé' };
+const duration = m => m == null ? '' : m >= 60 ? (Math.round(m / 6) / 10) + ' h' : m + ' min';
+function gapHtml(g) {
+  const missing = g.missingSkills || [];
+  const xp = g.meetsMinimumXP ? `XP : ${g.currentXP} (minimum atteint)` : `XP : ${g.currentXP} sur ${g.requiredXP} exigés, il vous manque ${g.requiredXP - g.currentXP} XP`;
+  let h = `<div class="job-sub"><strong>Compatibilité ${g.matchingScore}%</strong> · ${esc(xp)}</div>`;
+  if ((g.matchedSkills || []).length) h += `<div>Déjà validées : ${g.matchedSkills.map(s => `<span class="chip">${esc(s)}</span>`).join('')}</div>`;
+  if (!missing.length) return h + '<div><strong>Vous avez validé toutes les compétences demandées.</strong></div>';
+  h += `<div><strong>À acquérir (${missing.length}) :</strong></div>`;
+  missing.forEach(m => {
+    h += `<div><span class="chip gray">${esc(m.skill)}</span>` + ((m.courses || []).length
+      ? `<ul>${m.courses.map(c => `<li><strong>${esc(c.title)}</strong> <span class="job-sub">${esc([LEVELS[c.difficulty] || c.difficulty, duration(c.totalDurationMinutes), c.modulesCount ? c.modulesCount + ' modules' : ''].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul>`
+      : (g.coursesAvailable ? ' <span class="job-sub">aucun cours trouvé pour le moment</span>' : '')) + '</div>';
+  });
+  if (!g.coursesAvailable) h += '<div class="job-sub">Le catalogue de cours ne répond pas pour le moment : les compétences à acquérir sont affichées sans suggestion de cours.</div>';
+  return h;
+}
+async function toggleGap(btn) {
+  const box = $('#gap-' + btn.dataset.gap);
+  if (box.innerHTML) { box.innerHTML = ''; btn.textContent = 'Que me manque-t-il ?'; return; }
+  box.innerHTML = '<div class="job-sub">Analyse de votre profil…</div>'; btn.textContent = 'Masquer';
+  try { box.innerHTML = gapHtml(await api('/api/jobs/' + encodeURIComponent(btn.dataset.gap) + '/skill-gap')); }
+  catch (err) { box.innerHTML = `<div class="job-sub">${esc(err.message)}</div>`; }
+}
+const gapButton = job => `<button class="btn small" data-gap="${esc(job.id)}">Que me manque-t-il ?</button>`;
+const applyButton = job => job.daysLeft != null && job.daysLeft < 0
+  ? '<button class="btn primary small" disabled>Offre expirée</button>'
+  : `<button class="btn primary small" data-apply="${esc(job.id)}">Postuler</button>`;
+
+function jobCard(job, { score, matchedSkills, actions = '' } = {}) {
+  const cls = score >= 80 ? 'high' : score >= 50 ? 'mid' : 'low';
+  return `
+    <div class="card job" data-id="${esc(job.id)}">
+      <div class="job-head">
+        <div>
+          <p class="job-title">${esc(job.jobTitle)}</p>
+          <div class="job-sub">${esc(job.companyName)} · ${esc(job.location)} · ${esc(CONTRACTS[job.contractType] || job.contractType)} · ${esc(WORK_MODES[job.workMode] || WORK_MODES.ON_SITE)} · publiée le ${fmtDate(job.postedAt)}</div>
+        </div>
+        <div class="job-actions">
+          ${score !== undefined ? `<span class="score ${cls}" title="${matchedSkills} compétence(s) validée(s)">Compatibilité ${score}%</span>` : ''}
+          ${job.open ? '' : '<span class="chip gray">Fermée</span>'}
+          ${actions}
+        </div>
+      </div>
+      <div>${(job.requiredSkills || []).map(s => `<span class="chip">${esc(s)}</span>`).join('')}
+        <span class="chip gray">XP minimum : ${esc(job.minimumRequiredXP ?? 0)}</span>
+        ${deadlineChip(job)}</div>
+      <div class="job-sub">${esc(job.description)}</div>
+      <div id="gap-${esc(job.id)}"></div>
+    </div>`;
+}
+
+/* ---- Onglet Offres (public) ---- */
+function renderOffers() {
+  const f = state.filters;
+  $('#jobpanel').innerHTML = `
+    <form id="filters" class="card row" style="margin-bottom:14px">
+      <div><label for="fq">Recherche</label><input id="fq" value="${esc(f.q)}" placeholder="titre, description, entreprise"></div>
+      <div><label for="fs">Compétence</label><input id="fs" value="${esc(f.skill)}" placeholder="ex. Java"></div>
+      <div><label for="fl">Ville</label><input id="fl" value="${esc(f.location)}" placeholder="ex. Tunis"></div>
+      <div><label for="fc">Contrat</label><select id="fc"><option value="">Tous</option>
+        ${Object.entries(CONTRACTS).map(([k, v]) => `<option value="${k}" ${f.contractType === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div><label for="fw">Mode de travail</label><select id="fw"><option value="">Tous</option>
+        ${Object.entries(WORK_MODES).map(([k, v]) => `<option value="${k}" ${f.workMode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div><button class="btn primary" type="submit">Rechercher</button></div>
+    </form>
+    <div id="results" class="grid"><div class="empty">Chargement…</div></div>
+    <div id="pager" class="pager"></div>`;
+  $('#filters').onsubmit = e => {
+    e.preventDefault();
+    state.filters = { q: $('#fq').value.trim(), skill: $('#fs').value.trim(), location: $('#fl').value.trim(), contractType: $('#fc').value, workMode: $('#fw').value };
+    state.page = 0; loadOffers();
+  };
+  loadOffers();
+}
+
+async function loadOffers() {
+  const f = state.filters;
+  const qs = new URLSearchParams({ page: state.page, size: 10 });
+  Object.entries(f).forEach(([k, v]) => { if (v) qs.set(k, v); });
+  const box = $('#results');
+  try {
+    const p = await api('/api/jobs?' + qs);
+    if (!p.content.length) box.innerHTML = '<div class="card empty">Aucune offre ne correspond à cette recherche.</div>';
+    else box.innerHTML = p.content.map(job => jobCard(job, {
+      actions: isStudent() ? gapButton(job) + applyButton(job)
+        : (!state.user ? '<span class="job-sub">Connectez-vous (étudiant) pour postuler</span>' : '')
+    })).join('');
+    $('#pager').innerHTML = p.totalPages > 1 ? `
+      <button class="btn small" id="prev" ${p.page === 0 ? 'disabled' : ''}>← Précédent</button>
+      <span>Page ${p.page + 1} / ${p.totalPages} · ${p.totalElements} offre(s)</span>
+      <button class="btn small" id="next" ${p.page + 1 >= p.totalPages ? 'disabled' : ''}>Suivant →</button>`
+      : `<span>${p.totalElements} offre(s)</span>`;
+    const prev = $('#prev'), next = $('#next');
+    if (prev) prev.onclick = () => { state.page--; loadOffers(); };
+    if (next) next.onclick = () => { state.page++; loadOffers(); };
+  } catch (err) { box.innerHTML = `<div class="card empty">${esc(err.message)}</div>`; }
+}
+
+async function apply(jobId, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api('/api/jobs/' + encodeURIComponent(jobId) + '/apply', { method: 'POST' });
+    toast('Candidature envoyée — score de compatibilité : ' + r.matchingScore + '%', 'ok');
+    btn.textContent = 'Candidature envoyée';
+  } catch (err) { toast(err.message, 'err'); btn.disabled = false; }
+}
+$('#view').addEventListener('click', e => {
+  const g = e.target.closest('[data-gap]');
+  if (g) { toggleGap(g); return; }
+  const b = e.target.closest('[data-apply]');
+  if (b) apply(b.dataset.apply, b);
+});
+
+/* ---- Onglet Pour moi (recommandations) ---- */
+async function renderMatched() {
+  const panel = $('#jobpanel');
+  if (!state.user) { panel.innerHTML = '<div class="card empty">Connectez-vous pour voir les offres recommandées selon vos badges.</div>'; return; }
+  panel.innerHTML = '<div class="empty">Chargement…</div>';
+  try {
+    const list = await api('/api/jobs/matched');
+    panel.innerHTML = list.length
+      ? `<div class="grid">${list.map(m => jobCard(m.job, {
+          score: m.matchingScore, matchedSkills: m.matchedSkills,
+          actions: isStudent() ? gapButton(m.job) + applyButton(m.job) : ''
+        })).join('')}</div>`
+      : '<div class="card empty">Aucune offre recommandée pour le moment : gagnez de l’XP et des badges pour débloquer des offres.</div>';
+  } catch (err) { panel.innerHTML = `<div class="card empty">${esc(err.message)}</div>`; }
+}
+
+/* ---- Onglet Mes offres (recruteur) ---- */
+async function renderMine() {
+  const panel = $('#jobpanel');
+  panel.innerHTML = `
+    <form id="newjob" class="card" style="margin-bottom:16px">
+      <h2>Publier une offre</h2>
+      <div class="row">
+        <div class="field"><label for="nt">Titre</label><input id="nt" required maxlength="200"></div>
+        <div class="field"><label for="nc">Entreprise</label><input id="nc" required maxlength="200"></div>
+        <div class="field"><label for="nl">Lieu</label><input id="nl" required maxlength="200"></div>
+        <div class="field"><label for="nk">Contrat</label><select id="nk">${Object.entries(CONTRACTS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+        <div class="field"><label for="nw">Mode de travail</label><select id="nw">${Object.entries(WORK_MODES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+        <div class="field"><label for="nx">XP minimum</label><input id="nx" type="number" min="0" value="0"></div>
+        <div class="field"><label for="nz">Date limite (facultatif)</label><input id="nz" type="date" min="${new Date().toLocaleDateString('en-CA')}"></div>
+      </div>
+      <div class="field"><label for="ns">Compétences demandées (séparées par des virgules)</label><input id="ns" required placeholder="Java, Spring Boot, RabbitMQ"></div>
+      <div class="field"><label for="nd">Description</label><textarea id="nd" required maxlength="5000"></textarea></div>
+      <button class="btn primary" type="submit" id="pub">Publier</button>
+    </form>
+    <h2>Mes offres</h2>
+    <div id="mylist" class="grid"><div class="empty">Chargement…</div></div>`;
+  $('#newjob').onsubmit = async e => {
+    e.preventDefault();
+    const btn = $('#pub'); btn.disabled = true;
+    try {
+      await api('/api/jobs', { method: 'POST', body: {
+        title: $('#nt').value.trim(), companyName: $('#nc').value.trim(), location: $('#nl').value.trim(),
+        contractType: $('#nk').value, workMode: $('#nw').value, minimumXP: Number($('#nx').value || 0), description: $('#nd').value.trim(),
+        requiredSkills: $('#ns').value.split(',').map(s => s.trim()).filter(Boolean),
+        applicationDeadline: $('#nz').value || null
+      }});
+      toast(isAdmin() ? 'Offre publiée' : 'Offre envoyée : en attente de validation par l’administrateur', 'ok'); renderMine();
+    } catch (err) { toast(err.message, 'err'); btn.disabled = false; }
+  };
+  loadMine();
+}
+
+async function loadMine() {
+  const box = $('#mylist');
+  try {
+    const list = await api('/api/jobs/mine');
+    if (!list.length) { box.innerHTML = '<div class="card empty">Vous n’avez pas encore publié d’offre.</div>'; return; }
+    box.innerHTML = list.map(job => `
+      <div>
+        ${jobCard(job, { actions: isAdmin() ? `
+          <button class="btn small" data-apps="${esc(job.id)}">Candidatures</button>
+          ${job.open ? `<button class="btn small danger" data-close="${esc(job.id)}">Fermer</button>` : ''}`
+          : `<span class="chip gray">${job.moderationStatus === 'PENDING' ? 'En attente de validation' : job.moderationStatus === 'REJECTED' ? 'Refusée' : job.open ? 'Acceptée et publiée' : 'Fermée'}</span>` })}
+        <div id="apps-${esc(job.id)}"></div>
+      </div>`).join('');
+    state.openApplications.forEach(id => loadApplications(id));
+  } catch (err) { box.innerHTML = `<div class="card empty">${esc(err.message)}</div>`; }
+}
+
+async function loadApplications(jobId) {
+  const box = document.getElementById('apps-' + jobId);
+  if (!box) return;
+  try {
+    const list = await api('/api/jobs/' + encodeURIComponent(jobId) + '/applications');
+    box.innerHTML = `<div class="card" style="margin-top:6px">${list.length ? `
+      <table><thead><tr><th>Candidat</th><th>XP</th><th>Badges validés</th><th>Compatibilité</th><th>Reçue le</th><th>Statut</th></tr></thead><tbody>
+      ${list.map(a => `<tr>
+        <td title="${esc(a.candidateId)}">${esc(a.candidateId.slice(0, 8))}…</td>
+        <td>${esc(a.verifiedCandidateXP)}</td>
+        <td>${(a.verifiedBadges || []).map(b => `<span class="chip">${esc(b)}</span>`).join('') || '—'}</td>
+        <td><strong>${esc(a.matchingScore)}%</strong></td>
+        <td>${fmtDate(a.appliedAt)}</td>
+        <td>${a.status === 'WITHDRAWN' ? '<span class="chip gray">Retirée par le candidat</span>' : `<select data-status="${esc(a.id)}" data-job="${esc(jobId)}" aria-label="Statut de la candidature">
+          ${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${a.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`}</td>
+      </tr>`).join('')}</tbody></table>` : '<div class="empty">Aucune candidature reçue pour cette offre.</div>'}</div>`;
+  } catch (err) { box.innerHTML = `<div class="card empty">${esc(err.message)}</div>`; }
+}
+
+$('#view').addEventListener('click', async e => {
+  const apps = e.target.closest('[data-apps]');
+  if (apps) {
+    const id = apps.dataset.apps;
+    const box = document.getElementById('apps-' + id);
+    if (state.openApplications.has(id)) { state.openApplications.delete(id); box.innerHTML = ''; }
+    else { state.openApplications.add(id); loadApplications(id); }
+    return;
+  }
+  const close = e.target.closest('[data-close]');
+  if (close && confirm('Fermer cette offre ? Elle n’acceptera plus de candidatures.')) {
+    try { await api('/api/jobs/' + encodeURIComponent(close.dataset.close) + '/close', { method: 'PATCH' }); toast('Offre fermée', 'ok'); loadMine(); }
+    catch (err) { toast(err.message, 'err'); }
+  }
+});
+$('#view').addEventListener('change', async e => {
+  const sel = e.target.closest('[data-status]');
+  if (!sel) return;
+  try {
+    await api('/api/jobs/' + encodeURIComponent(sel.dataset.job) + '/applications/' + encodeURIComponent(sel.dataset.status) + '/status',
+      { method: 'PATCH', body: { status: sel.value } });
+    toast('Statut mis à jour : ' + STATUSES[sel.value], 'ok');
+  } catch (err) { toast(err.message, 'err'); loadApplications(sel.dataset.job); }
+});
+
+/* ================= Démarrage ================= */
+renderNav();
+renderModule();
+refreshStatuses();
+</script>
+</body>
+</html>
