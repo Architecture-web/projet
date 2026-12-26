@@ -54,6 +54,8 @@ pipeline {
 
         stage('SonarQube Java') {
             steps {
+                // waitForQualityGate lit le premier rapport trouvé : ne garder que celui de l'analyse en cours
+                sh 'rm -rf .scannerwork Backend/target/sonar'
                 withSonarQubeEnv('SonarQube') {
                     dir('Backend') {
                         sh 'mvn -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:sonar'
@@ -67,6 +69,7 @@ pipeline {
 
         stage('SonarQube JavaScript') {
             steps {
+                sh 'rm -rf .scannerwork Backend/target/sonar'
                 withSonarQubeEnv('SonarQube') {
                     sh 'sonar-scanner-npm -Dsonar.host.url=$SONAR_HOST_URL'
                 }
