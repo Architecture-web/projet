@@ -44,3 +44,6 @@ venv/
 # Docker
 *.docker.log
 *.pptx
+
+# Local service documentation
+Backend/auth-service/DOCUMENTATION.md
