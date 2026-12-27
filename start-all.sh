@@ -6,13 +6,15 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p logs/pids
+# Réglages personnels, facultatifs (voir .env.example)
+if [[ -f .env ]]; then set -a; source ./.env; set +a; fi
 
 summary() {
   cat <<T
 
 SkillQuest est démarré :
   Application : http://localhost:8080/index.html
-  Admin       : ${ADMIN_EMAIL:-admin.demo@esprit.tn} (mot de passe : ADMIN_PASSWORD dans $1)
+  Admin       : ${ADMIN_EMAIL:-admin.demo@esprit.tn} (mot de passe : ADMIN_PASSWORD dans .env, sinon dans $1)
   E-mails     : http://localhost:8025   (codes de vérification)
   Eureka      : http://localhost:8761
   Arrêter     : ./stop-all.sh

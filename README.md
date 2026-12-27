@@ -51,7 +51,8 @@ docker compose --profile app logs -f auth-service  # journaux d'un service
 La première construction prend 10 à 15 minutes (téléchargement des dépendances) ; les suivantes sont bien plus rapides.
 Chaque microservice a son `Dockerfile` ; [docker-compose.yml](docker-compose.yml) les relie aux bases de données et à
 RabbitMQ. Les adresses sont les mêmes dans les deux modes. Pour changer un réglage (`JWT_SECRET`, `MAIL_HOST`,
-`GOOGLE_CLIENT_ID`...), créer un fichier `.env` à la racine : il n'est jamais envoyé sur Git ni copié dans une image.
+`GOOGLE_CLIENT_ID`...), copier [.env.example](.env.example) en `.env` à la racine et le compléter : il est lu dans les deux
+modes, jamais envoyé sur Git ni copié dans une image.
 
 | Adresse | Rôle |
 | :--- | :--- |

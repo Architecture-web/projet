@@ -6,6 +6,8 @@
 """
 import base64
 import json
+import os
+import pathlib
 import re
 import subprocess
 import sys
@@ -19,7 +21,16 @@ NOTIF, JOB_NOTIF, MAIL = 'http://localhost:8087', 'http://localhost:8088', 'http
 GATEWAY = 'http://localhost:8080'
 RABBIT = 'http://localhost:15672/api'
 RABBIT_AUTH = {'Authorization': 'Basic ' + base64.b64encode(b'guest:guest').decode()}
-INTERNAL = {'X-Internal-Key': 'skillquest-dev-internal-key'}
+
+
+def internal_key():
+    """La même clé que les services : variable d'environnement, fichier .env, sinon valeur de développement."""
+    env_file = pathlib.Path(__file__).resolve().parent.parent / '.env'
+    found = re.search(r'^INTERNAL_API_KEY=(.+)$', env_file.read_text(), re.M) if env_file.exists() else None
+    return os.environ.get('INTERNAL_API_KEY') or (found.group(1).strip(' \'"') if found else 'skillquest-dev-internal-key')
+
+
+INTERNAL = {'X-Internal-Key': internal_key()}
 PASSWORD = 'MotDePasse1!'
 results = []
 
