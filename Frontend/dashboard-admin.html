@@ -150,6 +150,30 @@
 
       </section>
 
+      <section id="tab-auth" class="tab hidden">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="font-bold">Auth &amp; Identité</h2>
+            <p class="text-xs text-slate-500">Tous les comptes, inscrits par e-mail, Google ou GitHub</p>
+          </div>
+          <button class="btn" onclick="loadUsers()">Actualiser</button>
+        </div>
+        <div id="userStats" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-5"></div>
+        <form id="userFilters" class="grid md:grid-cols-[minmax(0,1fr)_180px_180px] gap-3 mb-4">
+          <div><label class="label" for="uSearch">Rechercher</label><input id="uSearch" type="search" class="field" placeholder="Nom ou e-mail"></div>
+          <div><label class="label" for="uProvider">Inscription</label><select id="uProvider" class="field">
+            <option value="">Toutes</option><option value="LOCAL">E-mail</option><option value="GOOGLE">Google</option><option value="GITHUB">GitHub</option></select></div>
+          <div><label class="label" for="uStatus">Statut</label><select id="uStatus" class="field">
+            <option value="">Tous</option><option value="ACTIVE">Actif</option><option value="PENDING">E-mail à vérifier</option><option value="BLOCKED">Bloqué</option></select></div>
+        </form>
+        <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
+          <th>Utilisateur</th><th>Rôle</th><th>Inscription</th><th>Inscrit le</th><th>Signalements</th><th>Statut</th><th></th></tr></thead><tbody id="userRows"></tbody></table></div>
+        <div class="flex items-center justify-between mt-3 text-xs text-slate-500">
+          <span id="userCount" aria-live="polite"></span>
+          <span class="flex gap-2"><button id="userPrev" class="btn" onclick="loadUsers(userPage - 1)">Précédent</button><button id="userNext" class="btn" onclick="loadUsers(userPage + 1)">Suivant</button></span>
+        </div>
+      </section>
+
       <section id="tab-module" class="hidden card-clean p-6">
         <h2 id="moduleTitle" class="font-bold text-lg">Module</h2>
         <p id="moduleOwner" class="text-sm text-slate-500 mt-1"></p>
@@ -445,9 +469,114 @@
       });
     }
 
+    // ================================================================ AUTH & IDENTITÉ (comptes)
+    const PROVIDER_LABEL = { LOCAL: 'E-mail', GOOGLE: 'Google', GITHUB: 'GitHub', MICROSOFT: 'Microsoft' };
+    const ROLE_LABEL = { ROLE_STUDENT: 'Étudiant', ROLE_RECRUITER: 'Recruteur', ROLE_INSTRUCTOR: 'Formateur', ROLE_ADMIN: 'Administrateur' };
+    const STATUS_BADGE = { ACTIVE: ['sq-badge-ok', 'Actif'], PENDING: ['sq-badge-warn', 'E-mail à vérifier'], BLOCKED: ['sq-badge-danger', 'Bloqué'] };
+    let userPage = 0;
+    let userCache = [];
+    let userRequest = 0;
+
+    async function usersApi(path, options = {}) {
+      let res;
+      try { res = await Session.authFetch(AUTH_API + '/api/auth/admin/users' + path, options); }
+      catch (e) { throw new Error('Service d\'authentification indisponible.', { cause: e }); }
+      if (res.ok) return res.json();
+      if (res.status === 401) throw new Error('Session expirée : reconnectez-vous.');
+      if (res.status === 403) throw new Error('Action réservée aux administrateurs.');
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.message || 'Erreur ' + res.status);
+    }
+
+    async function loadUsers(page = userPage) {
+      const request = ++userRequest;
+      await guarded(async () => {
+        const query = new URLSearchParams({ page, size: 20 });
+        [['search', 'uSearch'], ['provider', 'uProvider'], ['status', 'uStatus']].forEach(([name, id]) => {
+          if ($(id).value.trim()) query.set(name, $(id).value.trim());
+        });
+        const data = await usersApi('?' + query);
+        if (request !== userRequest) return; // une recherche plus récente est en cours
+        if (data.users.length === 0 && data.page > 0) { await loadUsers(Math.max(data.totalPages - 1, 0)); return; }
+        userPage = data.page;
+        userCache = data.users;
+        renderUserStats(data);
+        $('userRows').innerHTML = userCache.length === 0
+          ? '<tr><td colspan="7" class="text-slate-500">Aucun compte ne correspond.</td></tr>'
+          : userCache.map(userRow).join('');
+        $('userCount').textContent = data.totalFound + ' compte(s)' + (data.totalPages > 1 ? ' · page ' + (data.page + 1) + ' sur ' + data.totalPages : '');
+        $('userPrev').disabled = data.page === 0;
+        $('userNext').disabled = data.page + 1 >= data.totalPages;
+      });
+    }
+
+    function renderUserStats({ byStatus, byProvider }) {
+      const total = Object.values(byStatus).reduce((sum, n) => sum + n, 0);
+      $('userStats').innerHTML = [['Comptes', total], ['Bloqués', byStatus.BLOCKED], ['E-mail à vérifier', byStatus.PENDING],
+        ['Par e-mail', byProvider.LOCAL], ['Par Google', byProvider.GOOGLE], ['Par GitHub', byProvider.GITHUB]]
+        .map(([label, value]) => '<div class="card-clean p-3"><div class="text-xs text-slate-500">' + label + '</div><div class="text-xl font-bold">' + value + '</div></div>').join('');
+    }
+
+    function userRow(u) {
+      const [style, label] = STATUS_BADGE[u.status];
+      let action = '<button class="btn btn-danger" data-block="' + u.id + '">Bloquer</button>';
+      if (u.roles.includes('ROLE_ADMIN')) action = '';
+      else if (u.status === 'BLOCKED') action = '<button class="btn" data-unblock="' + u.id + '">Débloquer</button>';
+      const details = u.status === 'BLOCKED'
+        ? '<div class="text-[11px] text-slate-500 mt-1">' + (u.blockedAt ? 'le ' + fmtDate(u.blockedAt) : '') + (u.blockedReason ? ' · ' + esc(u.blockedReason) : '') + '</div>' : '';
+      return '<tr><td><div class="font-semibold">' + esc(u.fullName) + '</div><div class="text-xs text-slate-500">' + esc(u.email) + '</div></td>' +
+        '<td>' + u.roles.map(r => esc(ROLE_LABEL[r] || r)).join(', ') + '</td>' +
+        '<td><span class="sq-badge sq-badge-neutral">' + esc(PROVIDER_LABEL[u.provider] || u.provider) + '</span></td>' +
+        '<td class="whitespace-nowrap">' + fmtDate(u.createdAt) + '</td><td>' + u.reportCount + '</td>' +
+        '<td><span class="sq-badge ' + style + '">' + label + '</span>' + details + '</td>' +
+        '<td class="text-right whitespace-nowrap">' + action + '</td></tr>';
+    }
+
+    function openBlockDialog(user) {
+      openModal('Bloquer ce compte',
+        '<form id="blockForm"><p class="text-sm"><strong>' + esc(user.fullName) + '</strong> (' + esc(user.email) + ') sera déconnecté tout de suite et ne pourra plus se connecter, ni par mot de passe, ni avec Google ou GitHub.</p>' +
+        '<label class="label mt-4" for="blockReason">Motif (facultatif, visible par l\'utilisateur)</label><input id="blockReason" class="field" maxlength="255">' +
+        '<div class="flex justify-end gap-2 mt-5"><button type="button" class="btn" onclick="closeModal()">Annuler</button><button class="btn btn-danger">Bloquer le compte</button></div></form>');
+      $('blockReason').focus();
+      $('blockForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const reason = $('blockReason').value.trim();
+        closeModal();
+        void changeUser(user.id, 'block', 'Compte bloqué', { reason });
+      });
+    }
+
+    async function changeUser(id, action, message, body) {
+      await guarded(async () => {
+        await usersApi('/' + id + '/' + action, { method: 'POST',
+          ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+        toast(message);
+        await loadUsers();
+      });
+    }
+
+    $('userRows').addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.block) openBlockDialog(userCache.find(u => u.id === button.dataset.block));
+      if (button.dataset.unblock) void changeUser(button.dataset.unblock, 'unblock', 'Compte débloqué');
+    });
+    $('userFilters').addEventListener('submit', event => event.preventDefault());
+    let searchTimer;
+    $('userFilters').addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { void loadUsers(0); }, 300);
+    });
+
     function showModule(key) {
       const [label, owner] = MODULES[key];
       markSide(key);
+      document.getElementById('tab-module').classList.add('hidden');
+      if (key === 'auth') {
+        document.querySelectorAll('.tab').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-auth'));
+        void loadUsers(0);
+        return;
+      }
       if (key === 'recrutement') {
         document.getElementById('gamifTabs').classList.add('hidden');
         document.querySelectorAll('.tab').forEach(s => s.classList.add('hidden'));

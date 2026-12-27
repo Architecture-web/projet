@@ -66,11 +66,8 @@ public class JwtProvider {
             return false;
         }
         try {
-            Jwts.parser()
-                .verifyWith(key)
-                .build()
-                .parseSignedClaims(token);
-            return true;
+            // Un jeton est refusé après une déconnexion (jeton entier) ou un blocage du compte (identifiant du jeton)
+            return !tokenBlacklistService.isBlacklisted(getClaims(token).getId());
         } catch (JwtException | IllegalArgumentException e) {
             log.warn("Invalid JWT token: {}", e.getMessage());
             return false;

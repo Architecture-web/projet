@@ -55,6 +55,7 @@ public class AuthService {
     private final EmailService emailService;
     private final LoginAttemptService loginAttemptService;
     private final TokenBlacklistService tokenBlacklistService;
+    private final SessionService sessionService;
     private final long refreshTokenExpirationMs;
 
     public AuthService(
@@ -69,6 +70,7 @@ public class AuthService {
         EmailService emailService,
         LoginAttemptService loginAttemptService,
         TokenBlacklistService tokenBlacklistService,
+        SessionService sessionService,
         @Value("${app.jwt.refresh-expiration-ms:604800000}") long refreshTokenExpirationMs
     ) {
         this.userRepository = userRepository;
@@ -82,6 +84,7 @@ public class AuthService {
         this.emailService = emailService;
         this.loginAttemptService = loginAttemptService;
         this.tokenBlacklistService = tokenBlacklistService;
+        this.sessionService = sessionService;
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;
     }
 
@@ -139,6 +142,7 @@ public class AuthService {
         // Même réponse pour un compte inconnu, déjà vérifié, un code faux ou expiré : rien n'est révélé
         User user = userRepository.findByEmail(email)
             .filter(u -> !Boolean.TRUE.equals(u.getEmailVerified()))
+            .filter(u -> !u.isBlocked()) // vérifier son e-mail ne débloque pas un compte
             .filter(u -> u.getVerificationCodeHash() != null && u.getVerificationCodeExpiry() != null)
             .filter(u -> Instant.now().isBefore(u.getVerificationCodeExpiry()))
             .filter(u -> u.getVerificationCodeHash().equals(hashToken(request.getCode().trim())))
@@ -167,7 +171,7 @@ public class AuthService {
         Optional<User> userOpt = userRepository.findByEmail(email);
         if (userOpt.isPresent()) {
             User user = userOpt.get();
-            if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+            if (!Boolean.TRUE.equals(user.getEmailVerified()) && !user.isBlocked()) {
                 String otpCode = newCode();
                 user.setVerificationCodeHash(hashToken(otpCode));
                 user.setVerificationCodeExpiry(Instant.now().plusSeconds(900));
@@ -205,13 +209,10 @@ public class AuthService {
         }
 
         // L'état du compte n'est révélé qu'à la personne qui connaît le mot de passe
+        rejectBlocked(user);
         if (!Boolean.TRUE.equals(user.getEmailVerified())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "Veuillez vérifier votre adresse e-mail avec le code à 6 chiffres envoyé avant de vous connecter.");
-        }
-
-        if (!Boolean.TRUE.equals(user.getIsActive())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Compte suspendu suite à des signalements d'abus.");
         }
 
         loginAttemptService.resetLoginAttempts(email);
@@ -231,8 +232,10 @@ public class AuthService {
 
         if (existingUserOpt.isPresent()) {
             user = existingUserOpt.get();
+            rejectBlocked(user);
             if (!Boolean.TRUE.equals(user.getIsActive())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce compte est actuellement suspendu.");
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Un compte existe déjà avec cette adresse : vérifiez-la d'abord avec le code reçu par e-mail.");
             }
             if (user.getAvatarUrl() == null && request.getAvatarUrl() != null) {
                 user.setAvatarUrl(request.getAvatarUrl());
@@ -361,6 +364,14 @@ public class AuthService {
         }
     }
 
+    private static void rejectBlocked(User user) {
+        if (user.isBlocked()) {
+            String reason = user.getBlockedReason();
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Ce compte est bloqué." + (reason == null ? "" : " Motif : " + reason));
+        }
+    }
+
     /** Un compte administrateur ne se crée jamais par une route publique (voir DataInitializer). */
     private static void rejectAdminRole(RoleCode role) {
         if (role == RoleCode.ROLE_ADMIN) {
@@ -460,7 +471,7 @@ public class AuthService {
             userRepository.save(user);
             log.warn("[RabbitMQ] Signalement n°{} enregistré pour {}", user.getReportCount(), target);
             if (!Boolean.TRUE.equals(user.getIsActive())) {
-                refreshTokenRepository.revokeAllByUser(user);
+                sessionService.closeAll(user);
                 log.warn("Compte {} suspendu après {} signalements", target, user.getReportCount());
             }
         });
@@ -476,6 +487,8 @@ public class AuthService {
         String rawRefreshToken = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "");
         Instant expiryDate = Instant.now().plusMillis(refreshTokenExpirationMs);
         RefreshToken refreshToken = new RefreshToken(hashToken(rawRefreshToken), user, expiryDate);
+        Claims claims = jwtProvider.getClaims(accessToken);
+        refreshToken.setAccessToken(claims.getId(), claims.getExpiration().toInstant());
         refreshTokenRepository.save(refreshToken);
 
         String redirectUrl = determineRedirectUrl(roleCodes);

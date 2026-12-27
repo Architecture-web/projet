@@ -7,12 +7,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 @RestController
 @RequestMapping("/api/auth/oauth")
@@ -63,17 +65,36 @@ public class OAuthController {
      * Callback officiel GitHub
      */
     @GetMapping("/github/callback")
-    public void handleGitHubCallback(@RequestParam String code, HttpServletResponse response) throws IOException {
-        AuthResponse authResponse = oAuthExchangeService.processGitHubCallback(code);
-        redirectToFrontend(authResponse, response);
+    public void handleGitHubCallback(@RequestParam(required = false) String code, HttpServletResponse response) throws IOException {
+        finishLogin(code, oAuthExchangeService::processGitHubCallback, response);
     }
 
     /**
      * Callback officiel Google
      */
     @GetMapping("/google/callback")
-    public void handleGoogleCallback(@RequestParam String code, HttpServletResponse response) throws IOException {
-        AuthResponse authResponse = oAuthExchangeService.processGoogleCallback(code);
+    public void handleGoogleCallback(@RequestParam(required = false) String code, HttpServletResponse response) throws IOException {
+        finishLogin(code, oAuthExchangeService::processGoogleCallback, response);
+    }
+
+    /** En cas de refus, retour à l'accueil avec un code d'erreur : la page affiche le message correspondant. */
+    private void finishLogin(String code, Function<String, AuthResponse> exchange, HttpServletResponse response) throws IOException {
+        if (code == null) {
+            response.sendRedirect("/index.html?oauth_error=cancelled");
+            return;
+        }
+        AuthResponse authResponse;
+        try {
+            authResponse = exchange.apply(code);
+        } catch (ResponseStatusException ex) {
+            String error = switch (ex.getStatusCode().value()) {
+                case 403 -> "blocked";
+                case 409 -> "unverified";
+                default -> "failed";
+            };
+            response.sendRedirect("/index.html?oauth_error=" + error);
+            return;
+        }
         redirectToFrontend(authResponse, response);
     }
 

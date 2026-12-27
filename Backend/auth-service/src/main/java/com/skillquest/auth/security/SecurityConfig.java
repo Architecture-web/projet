@@ -44,6 +44,7 @@ public class SecurityConfig {
             .addFilterBefore(new ApiAuthenticationFilter(jwtProvider, internalKey), AnonymousAuthenticationFilter.class)
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/auth/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/auth/users/**").authenticated()
                 // Inscription, connexion et pages web
                 .anyRequest().permitAll()

@@ -146,6 +146,8 @@ public class OAuthExchangeService {
             );
 
             return authService.socialLogin(socialRequest);
+        } catch (ResponseStatusException e) {
+            throw e; // déjà explicite : compte bloqué, e-mail à vérifier...
         } catch (Exception e) {
             log.error("Échec du flux OAuth GitHub : {}", e.getMessage(), e);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Erreur GitHub OAuth : " + e.getMessage());
@@ -193,6 +195,8 @@ public class OAuthExchangeService {
             );
 
             return authService.socialLogin(socialRequest);
+        } catch (ResponseStatusException e) {
+            throw e; // déjà explicite : compte bloqué, e-mail à vérifier...
         } catch (Exception e) {
             log.error("Échec du flux OAuth Google : {}", e.getMessage(), e);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Erreur Google OAuth : " + e.getMessage());

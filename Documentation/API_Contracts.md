@@ -112,6 +112,17 @@ Table complète des routes : [Backend/api-gateway/README.md](../Backend/api-gate
 - **E-mail :** renvoyé seulement à l'utilisateur lui-même, à un recruteur, à un administrateur ou à un microservice ; sinon `null`.
 - **Responses :** `200 OK` ; `401 Unauthorized` ; `404 Not Found`.
 
+### `GET /api/auth/admin/users` (réservé à `ROLE_ADMIN`)
+- **Description :** tous les comptes, quel que soit leur mode d'inscription, du plus récent au plus ancien, avec les totaux.
+- **Query Params (facultatifs) :** `search` (nom ou e-mail), `provider` (`LOCAL`, `GOOGLE`, `GITHUB`),
+  `status` (`ACTIVE`, `PENDING`, `BLOCKED`), `page=0`, `size=20` (100 au plus).
+
+### `POST /api/auth/admin/users/{id}/block` et `/unblock` (réservé à `ROLE_ADMIN`)
+- **Request Body de `block` (facultatif) :** `{ "reason": "Spam" }`, montré à l'utilisateur quand il essaie de se connecter.
+- **Effet :** toutes les sessions sont fermées aussitôt dans tous les services (`auth.token.revoked`) et toute connexion est
+  refusée (mot de passe, Google, GitHub). `unblock` rend l'accès et remet les signalements à zéro.
+- **Responses :** `200 OK` ; `401` ; `403` ; `404` ; `409 Conflict` (un administrateur ne peut pas être bloqué).
+
 ---
 
 ## 2. Microservice 1 : Course Content Service (Port 8082)

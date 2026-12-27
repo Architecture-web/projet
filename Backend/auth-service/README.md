@@ -95,6 +95,9 @@ classDiagram
 | `POST` | `/api/auth/login` | Authentification & émission JWT | `200 OK` | `401 Unauthorized` |
 | `POST` | `/api/auth/refresh` | Renouvellement de l'access token | `200 OK` | `403 Forbidden` |
 | `GET` | `/api/auth/users/:id/summary` | Profil résumé pour les autres microservices | `200 OK` | `404 Not Found` |
+| `GET` | `/api/auth/admin/users` | Liste des comptes (administrateur) | `200 OK` | `401 Unauthorized`, `403 Forbidden` |
+| `POST` | `/api/auth/admin/users/:id/block` | Bloquer un compte (administrateur) | `200 OK` | `404 Not Found`, `409 Conflict` |
+| `POST` | `/api/auth/admin/users/:id/unblock` | Débloquer un compte (administrateur) | `200 OK` | `404 Not Found` |
 
 ---
 

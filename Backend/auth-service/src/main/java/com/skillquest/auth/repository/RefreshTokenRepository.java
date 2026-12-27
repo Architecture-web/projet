@@ -11,6 +11,8 @@ import org.springframework.stereotype.Repository;
 
 import jakarta.persistence.LockModeType;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -25,6 +27,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying
     @Query("UPDATE RefreshToken rt SET rt.isRevoked = true WHERE rt.user = :user AND rt.isRevoked = false")
     int revokeAllByUser(@Param("user") User user);
+
+    /** Sessions dont le jeton d'accès est encore valable, renouvelées ou non. */
+    List<RefreshToken> findByUserAndAccessExpiresAtAfter(User user, Instant now);
 
     @Modifying
     int deleteByUser(User user);

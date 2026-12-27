@@ -25,6 +25,12 @@ public class RefreshToken {
     @Column(nullable = false)
     private Boolean isRevoked = false;
 
+    /** Jeton d'accès délivré avec ce refresh token : permet de le révoquer quand le compte est bloqué. */
+    @Column(length = 64)
+    private String accessJti;
+
+    private Instant accessExpiresAt;
+
     public RefreshToken() {}
 
     public RefreshToken(String token, User user, Instant expiryDate) {
@@ -32,6 +38,19 @@ public class RefreshToken {
         this.user = user;
         this.expiryDate = expiryDate;
         this.isRevoked = false;
+    }
+
+    public void setAccessToken(String jti, Instant expiresAt) {
+        this.accessJti = jti;
+        this.accessExpiresAt = expiresAt;
+    }
+
+    public String getAccessJti() {
+        return accessJti;
+    }
+
+    public Instant getAccessExpiresAt() {
+        return accessExpiresAt;
     }
 
     public Long getId() {

@@ -1179,6 +1179,17 @@
 
     function checkOAuthUrlParams() {
       const params = new URLSearchParams(window.location.search);
+      const refused = {
+        blocked: 'Ce compte est bloqué. Contactez un administrateur.',
+        unverified: 'Un compte existe déjà avec cette adresse : vérifiez-la d\'abord avec le code reçu par e-mail.',
+        cancelled: 'Connexion annulée.',
+        failed: 'La connexion a échoué. Réessayez.'
+      }[params.get('oauth_error')];
+      if (refused) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        showToast(refused);
+        return;
+      }
       if (params.get('oauth_success') === 'true') {
         const token = params.get('token');
         const refresh = params.get('refresh');

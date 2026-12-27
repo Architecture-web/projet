@@ -3,12 +3,17 @@ package com.skillquest.auth.api;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.skillquest.auth.client.GamificationClient;
+import com.skillquest.auth.dto.SocialAuthRequest;
 import com.skillquest.auth.event.TokenRevokedEvent;
 import com.skillquest.auth.event.UserReportedAbuseEvent;
 import com.skillquest.auth.messaging.EventBusManager;
+import com.skillquest.auth.model.AuthProvider;
+import com.skillquest.auth.model.RoleCode;
 import com.skillquest.auth.model.User;
 import com.skillquest.auth.repository.RefreshTokenRepository;
+import com.skillquest.auth.repository.RoleRepository;
 import com.skillquest.auth.repository.UserRepository;
+import com.skillquest.auth.security.JwtProvider;
 import com.skillquest.auth.service.AccountSyncService;
 import com.skillquest.auth.service.AuthService;
 import com.skillquest.auth.service.EmailService;
@@ -28,6 +33,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -35,6 +41,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -54,12 +61,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class AuthApiTest {
 
     private static final String PASSWORD = "MotDePasse1!";
+    private static final String ADMIN_USERS = "/api/auth/admin/users";
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
     @Autowired RefreshTokenRepository refreshTokens;
     @Autowired AuthService authService;
+    @Autowired RoleRepository roles;
+    @Autowired JwtProvider jwt;
     @Autowired AccountSyncService sync;
     @MockBean EmailService emails;
     @MockBean GamificationClient gamification;
@@ -230,7 +240,102 @@ class AuthApiTest {
         assertThat(login(email, PASSWORD).getStatus()).isEqualTo(403);
     }
 
+    @Test
+    void onlyAnAdministratorManagesAccounts() throws Exception {
+        JsonNode student = session(email);
+        String id = student.get("userId").asText();
+        String studentToken = "Bearer " + student.get("accessToken").asText();
+        assertThat(mvc.perform(get(ADMIN_USERS)).andReturn().getResponse().getStatus()).isEqualTo(401);
+        assertThat(mvc.perform(get(ADMIN_USERS).header("Authorization", studentToken)).andReturn().getResponse().getStatus()).isEqualTo(403);
+        assertThat(mvc.perform(get(ADMIN_USERS).header("X-Internal-Key", "skillquest-dev-internal-key"))
+            .andReturn().getResponse().getStatus()).isEqualTo(403);
+        assertThat(send(post(ADMIN_USERS + "/" + id + "/block").header("Authorization", studentToken), "{}").getStatus()).isEqualTo(403);
+        assertThat(login(email, PASSWORD).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void blockingClosesEverySessionAtOnceAndUnblockingRestoresAccess() throws Exception {
+        JsonNode session = session(email);
+        String id = session.get("userId").asText();
+        String access = "Bearer " + session.get("accessToken").asText();
+        assertThat(summary(id, "Authorization", access).getStatus()).isEqualTo(200);
+
+        MockHttpServletResponse blocked = admin(id + "/block", Map.of("reason", " Spam "));
+        assertThat(json.readTree(blocked.getContentAsString()).get("status").asText()).isEqualTo("BLOCKED");
+        assertThat(summary(id, "Authorization", access).getStatus()).isEqualTo(401);
+        assertThat(refresh(session.get("refreshToken").asText())).isEqualTo(403);
+        ArgumentCaptor<TokenRevokedEvent> event = ArgumentCaptor.forClass(TokenRevokedEvent.class);
+        verify(events, timeout(3000)).publishTokenRevoked(event.capture());
+        assertThat(event.getValue().jti()).isNotBlank();
+        MockHttpServletResponse refused = login(email, PASSWORD);
+        assertThat(refused.getStatus()).isEqualTo(403);
+        assertThat(message(refused)).isEqualTo("Ce compte est bloqué. Motif : Spam");
+
+        assertThat(admin(id + "/unblock", "{}").getStatus()).isEqualTo(200);
+        assertThat(login(email, PASSWORD).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void verifyingTheEmailDoesNotUnblockAnAccount() throws Exception {
+        register(email, "Lina");
+        String id = users.findByEmail(email).orElseThrow().getId().toString();
+        admin(id + "/block", "{}");
+        assertThat(confirm(email, lastCode()).getStatus()).isEqualTo(400);
+        assertThat(login(email, PASSWORD).getStatus()).isEqualTo(403);
+        assertThat(json.readTree(admin(id + "/unblock", "{}").getContentAsString()).get("status").asText()).isEqualTo("PENDING");
+        assertThat(confirm(email, lastCode()).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void googleAndGithubAccountsAreBlockedToo() throws Exception {
+        for (AuthProvider provider : List.of(AuthProvider.GOOGLE, AuthProvider.GITHUB)) {
+            SocialAuthRequest request = new SocialAuthRequest(provider, "42", provider + "-" + email, "Lina", "Ben", null, null);
+            String id = authService.socialLogin(request).getUserId().toString();
+            admin(id + "/block", "{}");
+            assertThatThrownBy(() -> authService.socialLogin(request)).hasMessageContaining("bloqué");
+            JsonNode found = accounts("?provider=" + provider + "&status=BLOCKED&search=" + email);
+            assertThat(found.get("users")).hasSize(1);
+            assertThat(found.get("users").get(0).get("id").asText()).isEqualTo(id);
+            assertThat(found.get("byProvider").get(provider.name()).asInt()).isPositive();
+            admin(id + "/unblock", "{}");
+            assertThat(authService.socialLogin(request).getAccessToken()).isNotBlank();
+        }
+    }
+
+    @Test
+    void accountsAreFilteredAndPaged() throws Exception {
+        register(email, "Lina");
+        assertThat(accounts("?status=PENDING&search=" + email).get("totalFound").asInt()).isEqualTo(1);
+        assertThat(accounts("?status=ACTIVE&search=" + email).get("totalFound").asInt()).isZero();
+        assertThat(accounts("?provider=GOOGLE&search=" + email).get("totalFound").asInt()).isZero();
+        assertThat(accounts("?search=lina ben&size=1").get("users")).hasSize(1);
+        assertThat(accounts("?search=%25").get("totalFound").asInt()).isZero();
+        assertThat(accounts("?size=5000&page=-1").get("page").asInt()).isZero();
+    }
+
+    @Test
+    void administratorsCannotBeBlocked() throws Exception {
+        User admin = new User("admin-" + email, "x", "Admin", "Test");
+        admin.addRole(roles.findByCode(RoleCode.ROLE_ADMIN).orElseThrow());
+        users.save(admin);
+        assertThat(admin(admin.getId() + "/block", "{}").getStatus()).isEqualTo(409);
+        assertThat(admin(UUID.randomUUID() + "/block", "{}").getStatus()).isEqualTo(404);
+    }
+
     // ---- aides ----
+
+    private String adminToken() {
+        return "Bearer " + jwt.generateAccessToken(UUID.randomUUID(), "admin@esprit.tn", Set.of("ROLE_ADMIN"));
+    }
+
+    private MockHttpServletResponse admin(String path, Object body) throws Exception {
+        return send(post(ADMIN_USERS + "/" + path).header("Authorization", adminToken()), body);
+    }
+
+    private JsonNode accounts(String query) throws Exception {
+        return json.readTree(mvc.perform(get(ADMIN_USERS + query).header("Authorization", adminToken()))
+            .andReturn().getResponse().getContentAsString());
+    }
 
     private static UserReportedAbuseEvent report(UUID target, String reporter) {
         UserReportedAbuseEvent event = new UserReportedAbuseEvent();

@@ -58,6 +58,12 @@ public class User {
     @Column(nullable = false)
     private Integer reportCount = 0;
 
+    /** Date et motif du blocage, par un administrateur ou après des signalements ; null si le compte n'est pas bloqué. */
+    private Instant blockedAt;
+
+    @Column(length = 255)
+    private String blockedReason;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -217,9 +223,37 @@ public class User {
 
     public void incrementReportCount() {
         this.reportCount = (this.reportCount == null ? 0 : this.reportCount) + 1;
-        if (this.reportCount >= 3) {
-            this.isActive = false;
+        if (this.reportCount >= 3 && !isBlocked()) {
+            block("Signalements d'abus répétés");
         }
+    }
+
+    /** Bloque le compte, quel que soit son mode d'inscription. */
+    public void block(String reason) {
+        this.isActive = false;
+        this.blockedAt = Instant.now();
+        this.blockedReason = reason;
+    }
+
+    /** Débloque le compte et remet les signalements à zéro. Un e-mail jamais vérifié reste à vérifier. */
+    public void unblock() {
+        this.isActive = Boolean.TRUE.equals(emailVerified);
+        this.blockedAt = null;
+        this.blockedReason = null;
+        this.reportCount = 0;
+    }
+
+    /** Les comptes suspendus avant l'ajout de blockedAt sont inactifs alors que leur e-mail est vérifié. */
+    public boolean isBlocked() {
+        return blockedAt != null || (!Boolean.TRUE.equals(isActive) && Boolean.TRUE.equals(emailVerified));
+    }
+
+    public Instant getBlockedAt() {
+        return blockedAt;
+    }
+
+    public String getBlockedReason() {
+        return blockedReason;
     }
 
     public Instant getCreatedAt() {
