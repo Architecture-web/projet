@@ -1,0 +1,7 @@
+# Jamais dans l'image : dépendances locales, tests et identifiants personnels
+node_modules
+coverage
+test
+testing
+.env
+*.md

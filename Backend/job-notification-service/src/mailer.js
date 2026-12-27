@@ -2,13 +2,12 @@ import nodemailer from 'nodemailer';
 
 /**
  * Options du transport SMTP :
- *  - serveur local de développement (127.0.0.1 / localhost) : sans TLS, sans authentification obligatoire ;
+ *  - serveur local de développement (127.0.0.1, localhost ou mailpit dans Docker) : sans TLS, sans authentification obligatoire ;
  *  - port 465 (ou SMTP_SECURE=true) : connexion chiffrée dès l'ouverture (SSL/TLS) ;
  *  - autres serveurs (Gmail sur le port 587, Mailtrap...) : STARTTLS obligatoire, pour ne jamais envoyer
  *    l'identifiant et le mot de passe en clair.
  */
 export function buildTransportOptions(smtp) {
-  const isLocal = smtp.host === '127.0.0.1' || smtp.host === 'localhost';
   const options = {
     host: smtp.host,
     port: smtp.port,
@@ -18,7 +17,7 @@ export function buildTransportOptions(smtp) {
     greetingTimeout: 10000,
     socketTimeout: 20000
   };
-  if (isLocal) {
+  if (smtp.local) {
     options.ignoreTLS = true;
   } else if (!options.secure) {
     options.requireTLS = true;
@@ -28,7 +27,7 @@ export function buildTransportOptions(smtp) {
 
 /** Vrai si l'envoi se fait vers un vrai serveur (et non vers le serveur local de développement). */
 export function isRealSmtp(smtp) {
-  return smtp.host !== '127.0.0.1' && smtp.host !== 'localhost';
+  return !smtp.local;
 }
 
 /**

@@ -2,8 +2,11 @@
 
 function smtpConfig(env) {
   const port = Number(env.SMTP_PORT ?? 2525);
+  const host = (env.SMTP_HOST ?? '127.0.0.1').trim();
   return {
-    host: (env.SMTP_HOST ?? '127.0.0.1').trim(),
+    host,
+    // Boîte mail de test : sur cette machine, ou conteneur « mailpit » de docker-compose.yml
+    local: ['127.0.0.1', 'localhost', 'mailpit'].includes(host),
     port,
     // Port 465 = SSL/TLS dès la connexion ; sinon STARTTLS (587, 2525...)
     secure: env.SMTP_SECURE ? env.SMTP_SECURE.trim() === 'true' : port === 465,

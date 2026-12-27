@@ -1,7 +1,25 @@
-# Infrastructure locale commune à tous les microservices SkillQuest (développement uniquement).
-#   docker compose up -d --wait      puis   ./start-all.sh
+# SkillQuest en local (développement uniquement) : infrastructure commune et microservices.
+#   ./start-all.sh --docker          tout dans Docker (profil « app »)
+#   ./start-all.sh                   infrastructure dans Docker, services lancés directement sur la machine
 # Les ports ne sont ouverts que sur 127.0.0.1 : les mots de passe ci-dessous sont des valeurs de développement.
 name: skillquest
+
+# Réglages communs aux microservices. Une variable sans valeur est transmise seulement si elle est définie sur la
+# machine ou dans un fichier .env (ignoré par Git) ; sinon le service garde sa valeur de développement.
+x-app: &app
+  profiles: [app]
+  restart: unless-stopped
+  mem_limit: 512m
+  security_opt: ["no-new-privileges:true"]
+
+x-java-env: &java-env
+  JAVA_TOOL_OPTIONS: -Xmx256m
+  JWT_SECRET:
+  EUREKA_URL: http://eureka-server:8761/eureka
+  RABBITMQ_URI: amqp://guest:guest@rabbitmq:5672
+  AUTH_SERVICE_URL: http://auth-service:8081
+  GAMIFICATION_SERVICE_URL: http://gamification-service:8084
+  COURSE_SERVICE_URL: http://fake-course-service:8082
 
 services:
   postgres:
@@ -50,6 +68,120 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: "1"
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+
+  # ---------------------------------------------------------------- microservices (profil « app »)
+
+  eureka-server:
+    <<: *app
+    build: ./Backend/eureka-server
+    image: skillquest/eureka-server
+    environment: *java-env
+    ports: ["127.0.0.1:8761:8761"]
+
+  # course-service n'est pas encore développé : un petit serveur de démonstration le remplace
+  fake-course-service:
+    <<: *app
+    image: node:22-alpine
+    user: node
+    init: true
+    command: ["node", "/demo/fake-course-service.js"]
+    volumes: ["./Backend/gamification-service/demo/fake-course-service.js:/demo/fake-course-service.js:ro"]
+    ports: ["127.0.0.1:8082:8082"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/api/courses/1"]
+      interval: 5s
+      retries: 10
+
+  # Sert aussi l'application web
+  auth-service:
+    <<: *app
+    build: ./Backend/auth-service
+    image: skillquest/auth-service
+    environment:
+      <<: *java-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/skillquest_auth
+      INTERNAL_API_KEY:
+      # Mailpit par défaut ; définir ces variables pour un vrai serveur SMTP
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-dev@skillquest.local}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-dev}
+      # Compte administrateur de démonstration, créé au premier démarrage
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin.demo@esprit.tn}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-AdminDemo2026!}
+      GITHUB_CLIENT_ID:
+      GITHUB_CLIENT_SECRET:
+      GOOGLE_CLIENT_ID:
+      GOOGLE_CLIENT_SECRET:
+    ports: ["127.0.0.1:8081:8081"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  gamification-service:
+    <<: *app
+    build: ./Backend/gamification-service
+    image: skillquest/gamification-service
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/skillquest_gamification
+      CERTIFICATE_SECRET:
+    ports: ["127.0.0.1:8084:8084"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  job-board-service:
+    <<: *app
+    build: ./Backend/job-board-service
+    image: skillquest/job-board-service
+    environment:
+      <<: *java-env
+      MONGODB_URI: mongodb://root:rootpassword@mongodb:27017/skillquest_jobs?authSource=admin
+    ports: ["127.0.0.1:8085:8085"]
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  notification-service:
+    <<: *app
+    build: ./Backend/notification-service
+    image: skillquest/notification-service
+    environment:
+      <<: *java-env
+      MONGODB_URI: mongodb://root:rootpassword@mongodb:27017/skillquest_notifications?authSource=admin
+      RABBITMQ_HOST: rabbitmq
+      REDIS_HOST: redis
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-dev@skillquest.local}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-dev}
+    ports: ["127.0.0.1:8087:8087"]
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  job-notification-service:
+    <<: *app
+    build: ./Backend/job-notification-service
+    image: skillquest/job-notification-service
+    environment:
+      JWT_SECRET:
+      EUREKA_URL: http://eureka-server:8761/eureka
+      RABBITMQ_URI: amqp://guest:guest@rabbitmq:5672
+      MONGODB_URI: mongodb://root:rootpassword@mongodb:27017/skillquest_job_notifications?authSource=admin
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER:
+      SMTP_PASS:
+    ports: ["127.0.0.1:8088:8088"]
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
 
 volumes:
   pgdata:

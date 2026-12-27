@@ -35,7 +35,7 @@ unclassified:
 jobs:
   - script: |
       pipelineJob('skillquest') {
-        description('Compilation, tests et analyse SonarQube du dépôt SkillQuest')
+        description('Compilation, tests, analyse SonarQube et images Docker du dépôt SkillQuest')
         properties {
           pipelineTriggers { triggers { pollSCM { scmpoll_spec('H/15 * * * *') } } }
         }

@@ -27,6 +27,10 @@ services:
       - jenkins-home:/var/jenkins_home
       # Jenkins lit le dépôt local (derniers commits de la branche), sans pouvoir le modifier
       - ${REPO_PATH:-..}:/repo:ro
+      # Permet de construire les images. Attention : un job Jenkins peut ainsi contrôler tout le Docker de la machine ;
+      # Jenkins n'est donc accessible que depuis ce PC (127.0.0.1) et avec un mot de passe.
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add: ["${DOCKER_GID:-999}"]
 
   # Même réseau que Jenkins : les tests les trouvent sur localhost
   rabbitmq-test:

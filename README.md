@@ -37,6 +37,22 @@ Prérequis : Docker, Java 17 ou plus, Maven, Node.js 20 ou plus.
 ./stop-all.sh            # arrête tout (les données sont conservées)
 ```
 
+### Tout lancer dans Docker
+
+Seul Docker est nécessaire (ni Java, ni Maven, ni Node.js) :
+
+```bash
+./start-all.sh --docker                            # construit les images puis démarre tout
+docker compose --profile app ps                    # état des conteneurs
+docker compose --profile app logs -f auth-service  # journaux d'un service
+./stop-all.sh                                      # arrête tout (les données sont conservées)
+```
+
+La première construction prend 10 à 15 minutes (téléchargement des dépendances) ; les suivantes sont bien plus rapides.
+Chaque microservice a son `Dockerfile` ; [docker-compose.yml](docker-compose.yml) les relie aux bases de données et à
+RabbitMQ. Les adresses sont les mêmes dans les deux modes. Pour changer un réglage (`JWT_SECRET`, `MAIL_HOST`,
+`GOOGLE_CLIENT_ID`...), créer un fichier `.env` à la racine : il n'est jamais envoyé sur Git ni copié dans une image.
+
 | Adresse | Rôle |
 | :--- | :--- |
 | http://localhost:8081/index.html | Application web (et auth-service) |
@@ -65,7 +81,12 @@ docker compose -f ci/docker-compose.yml stop
 - Utilisateur `admin` ; les mots de passe sont générés dans `ci/.env`, qui n'est jamais envoyé sur Git.
 - Jenkins lit les **commits** de la branche courante du dépôt local ([Jenkinsfile](Jenkinsfile)) : une modification non
   commitée n'est pas testée. Il cherche de nouveaux commits toutes les 15 minutes.
-- Le pipeline s'arrête si un test échoue ou si le Quality Gate de SonarQube est refusé.
+- Le pipeline s'arrête si un test échoue ou si le Quality Gate de SonarQube est refusé. Il construit ensuite une image
+  Docker par microservice (`skillquest/<service>`) et vérifie que celle d'Eureka démarre.
+- SonarQube analyse trois projets : Java, JavaScript et Docker (Dockerfiles, docker-compose, fichiers de `ci/` ;
+  [sonar-docker.properties](sonar-docker.properties)).
+- Jenkins utilise le Docker de la machine pour construire les images : un job Jenkins peut donc contrôler tous les
+  conteneurs du PC. Ne pas rendre Jenkins accessible depuis le réseau.
 - Le Quality Gate « SkillQuest » est défini dans [ci/quality-gate.py](ci/quality-gate.py). Après une modification des
   seuils : `python3 ci/quality-gate.py`. Ils s'appliquent à l'analyse suivante.
 
@@ -103,6 +124,8 @@ Conforme aux directives du cours :
 │   ├── Diagrams/                         # Diagrammes d'architecture et de conception
 │   └── Architecture.md                   # Description complète de l'architecture
 ├── ci/                                   # Jenkins et SonarQube (docker compose)
+├── docker/                               # Base initiale et liste des services conteneurisés
+├── docker-compose.yml                    # Infrastructure et microservices (profil « app »)
 ├── tests/                                # Tests des communications entre services
 ├── Jenkinsfile                           # Pipeline d'intégration continue
 ├── .gitignore                            # Fichiers ignorés par Git

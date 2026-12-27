@@ -2,9 +2,36 @@
 # Démarre l'infrastructure Docker puis tous les services SkillQuest. Journaux : logs/<service>.log
 #   ./start-all.sh           démarre (compile seulement si un jar manque)
 #   ./start-all.sh --build   recompile d'abord les services Java
+#   ./start-all.sh --docker  tout dans Docker : construit les images puis démarre (ni Java ni Maven nécessaires)
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p logs/pids
+
+summary() {
+  cat <<T
+
+SkillQuest est démarré :
+  Application : http://localhost:8081/index.html
+  Admin       : ${ADMIN_EMAIL:-admin.demo@esprit.tn} (mot de passe : ADMIN_PASSWORD dans $1)
+  E-mails     : http://localhost:8025   (codes de vérification)
+  Eureka      : http://localhost:8761
+  Arrêter     : ./stop-all.sh
+T
+}
+
+if [[ "${1:-}" == "--docker" ]]; then
+  if compgen -G "logs/pids/*.pid" > /dev/null; then
+    echo "Des services tournent déjà sur la machine : lancer d'abord ./stop-all.sh" >&2; exit 1
+  fi
+  # Une image à la fois : cinq compilations Maven en parallèle satureraient la mémoire
+  for service in $(docker/app-services.sh); do
+    echo "Image $service..."
+    docker compose --profile app build --quiet "$service"
+  done
+  docker compose --profile app up -d --wait
+  summary docker-compose.yml
+  exit
+fi
 
 docker compose up -d --wait
 
@@ -52,12 +79,4 @@ launch job-notification-service http://localhost:8088/health env \
   SMTP_HOST="${SMTP_HOST:-localhost}" SMTP_PORT="${SMTP_PORT:-1025}" \
   node Backend/job-notification-service/src/index.js
 
-cat <<T
-
-SkillQuest est démarré :
-  Application : http://localhost:8081/index.html
-  Admin       : $ADMIN_EMAIL (mot de passe : ADMIN_PASSWORD dans start-all.sh)
-  E-mails     : http://localhost:8025   (codes de vérification)
-  Eureka      : http://localhost:8761
-  Arrêter     : ./stop-all.sh
-T
+summary start-all.sh

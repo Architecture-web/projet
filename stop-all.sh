@@ -8,4 +8,4 @@ for f in logs/pids/*.pid; do
   if tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'Backend/'; then kill "$pid" && echo "arrêté : $(basename "$f" .pid)"; fi
   rm -f "$f"
 done
-docker compose stop
+docker compose --profile app stop

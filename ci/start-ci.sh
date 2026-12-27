@@ -16,6 +16,10 @@ save() { echo "$1=$2" >> .env; export "$1=$2"; }
 [[ -n "${SONAR_ADMIN_PASSWORD:-}" ]] || save SONAR_ADMIN_PASSWORD "$(password)"
 export GIT_BRANCH_TO_BUILD="${GIT_BRANCH_TO_BUILD:-$(git branch --show-current)}"
 
+# Groupe autorisé à utiliser Docker, pour que Jenkins puisse construire les images
+DOCKER_GID=$(stat -c %g /var/run/docker.sock)
+export DOCKER_GID
+
 docker compose up -d sonarqube
 echo "Démarrage de SonarQube (une à trois minutes)..."
 for _ in $(seq 120); do

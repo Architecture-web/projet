@@ -15,6 +15,16 @@ test('par défaut, les e-mails vont vers le serveur SMTP local de développement
   assert.equal(options.auth, undefined);
 });
 
+test('dans Docker, la boîte mail de test s\'appelle mailpit ; tout autre nom exige TLS', () => {
+  const docker = loadConfig({ SMTP_HOST: 'mailpit', SMTP_PORT: '1025' }).smtp;
+  assert.equal(isRealSmtp(docker), false);
+  assert.equal(buildTransportOptions(docker).ignoreTLS, true);
+
+  const other = loadConfig({ SMTP_HOST: 'mailpit.exemple.com', SMTP_PORT: '1025' }).smtp;
+  assert.equal(isRealSmtp(other), true);
+  assert.equal(buildTransportOptions(other).requireTLS, true);
+});
+
 test('Gmail sur le port 587 : STARTTLS obligatoire, jamais d\'identifiant en clair', () => {
   const config = loadConfig({ SMTP_HOST: 'smtp.gmail.com', SMTP_PORT: '587', SMTP_USER: 'moi@gmail.com', SMTP_PASS: 'abcd' });
   const options = buildTransportOptions(config.smtp);

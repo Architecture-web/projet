@@ -10,11 +10,12 @@ entretien, décision, avec les e-mails et les notifications.
 
 | Vérification | Résultat |
 | :--- | :--- |
-| Tests automatisés | 384 réussis, 0 échec (auth 20, gamification 73, job-board 201, notification 14, Node 76) |
+| Tests automatisés | 395 réussis, 0 échec (auth 28, gamification 73, job-board 202, notification 14, Node 78) |
 | API d'`auth-service` | 64 contrôles sur 64 réussis |
 | Communications REST et RabbitMQ (`tests/test_communications.py --pannes`) | 15 contrôles sur 15 réussis, panne de RabbitMQ comprise |
 | Pipeline Jenkins | Réussi ; il s'arrête bien quand un test échoue |
 | SonarQube | Quality Gate accepté ; aucun problème ouvert ; couverture 76 % (Java) et 87 % (service Node, pages web exclues) |
+| Application entière dans Docker (`./start-all.sh --docker`) | 6 images ; mêmes contrôles réussis (communications, parcours complet, Chrome) |
 | Parcours complet entre services (API) | 41 contrôles sur 41 réussis, à partir de bases vides |
 | Pages dans Chrome | Tous les comportements testés sont corrects ; seule erreur console : `favicon.ico` absent |
 
