@@ -42,6 +42,9 @@ subnet=$(docker network inspect skillquest-ci_default --format '{{(index .IPAM.C
 curl -fsS -u "admin:$SONAR_ADMIN_PASSWORD" -X POST "$SONAR/api/settings/set" \
   --data-urlencode key=sonar.validateWebhooks.allowedAddresses --data-urlencode "values=$subnet"
 
+# Seuils de qualité du projet, contrôlés par le pipeline
+python3 quality-gate.py
+
 docker compose up -d --build
 echo "Démarrage de Jenkins..."
 for _ in $(seq 60); do curl -fs -o /dev/null http://localhost:8090/login && break; sleep 3; done

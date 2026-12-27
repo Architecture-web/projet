@@ -51,3 +51,6 @@ Backend/auth-service/DOCUMENTATION.md
 # Couverture de tests
 coverage/
 .scannerwork/
+
+# PDF documents
+*.pdf

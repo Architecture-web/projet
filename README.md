@@ -66,6 +66,18 @@ docker compose -f ci/docker-compose.yml stop
 - Jenkins lit les **commits** de la branche courante du dépôt local ([Jenkinsfile](Jenkinsfile)) : une modification non
   commitée n'est pas testée. Il cherche de nouveaux commits toutes les 15 minutes.
 - Le pipeline s'arrête si un test échoue ou si le Quality Gate de SonarQube est refusé.
+- Le Quality Gate « SkillQuest » est défini dans [ci/quality-gate.py](ci/quality-gate.py). Après une modification des
+  seuils : `python3 ci/quality-gate.py`. Ils s'appliquent à l'analyse suivante.
+
+| Le pipeline est refusé si… | Nouveau code | Tout le code |
+|---|---|---|
+| Couverture par les tests | < 80 % | < 70 % |
+| Code dupliqué | > 3 % | > 6 % |
+| Problèmes | au moins 1 nouveau | plus de 4 bloquants |
+| Points de sécurité sensibles | non vérifiés | – |
+| Note de maintenabilité | – | moins bonne que A |
+
+SonarQube ignore la couverture et la duplication du nouveau code quand il compte moins de 20 lignes.
 
 ---
 
