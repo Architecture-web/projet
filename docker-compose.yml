@@ -15,6 +15,8 @@ x-app: &app
 x-java-env: &java-env
   JAVA_TOOL_OPTIONS: -Xmx256m
   JWT_SECRET:
+  # Clé partagée pour les appels entre services : la même partout
+  INTERNAL_API_KEY:
   EUREKA_URL: http://eureka-server:8761/eureka
   RABBITMQ_URI: amqp://guest:guest@rabbitmq:5672
   AUTH_SERVICE_URL: http://auth-service:8081
@@ -100,7 +102,6 @@ services:
     environment:
       <<: *java-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/skillquest_auth
-      INTERNAL_API_KEY:
       # Mailpit par défaut ; définir ces variables pour un vrai serveur SMTP
       MAIL_HOST: ${MAIL_HOST:-mailpit}
       MAIL_PORT: ${MAIL_PORT:-1025}
