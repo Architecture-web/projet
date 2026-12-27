@@ -47,8 +47,8 @@
     .field:focus { outline: none; border-color: #64748b; }
     .label { display: block; font-size: .7rem; font-weight: 600; color: #475569; margin-bottom: .25rem; }
   </style>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="skillquest.css">
   <script src="session.js"></script>
 </head>
@@ -151,7 +151,7 @@
       </section>
 
       <section id="tab-module" class="hidden card-clean p-6">
-        <h2 id="moduleTitle" class="font-bold text-lg"></h2>
+        <h2 id="moduleTitle" class="font-bold text-lg">Module</h2>
         <p id="moduleOwner" class="text-sm text-slate-500 mt-1"></p>
         <p class="text-sm text-slate-600 mt-3">Ce module est développé par un autre membre de l'équipe. Son interface d'administration sera branchée ici.</p>
       </section>
@@ -207,7 +207,7 @@
   <div id="modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-start justify-center overflow-y-auto p-4">
     <div class="bg-white rounded-2xl w-full max-w-2xl my-8 shadow-2xl">
       <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
-        <h3 id="modalTitle" class="font-bold"></h3>
+        <h3 id="modalTitle" class="font-bold">Détails</h3>
         <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
       </div>
       <div id="modalBody" class="px-6 py-5"></div>
@@ -764,7 +764,7 @@
     }
     async function adjustXp(userId) {
       await guarded(async () => {
-        const amount = parseInt($('xpAmount').value, 10);
+        const amount = Number.parseInt($('xpAmount').value, 10);
         if (!amount) throw new Error('Saisissez une variation non nulle.');
         await api('/api/admin/players/' + userId + '/xp', { method: 'POST', body: JSON.stringify({ amount, reason: $('xpReason').value.trim() }) });
         closeModal(); toast('XP mise à jour'); loadPlayers();

@@ -73,7 +73,7 @@ docker compose -f ci/docker-compose.yml stop
 |---|---|---|
 | Couverture par les tests | < 80 % | < 70 % |
 | Code dupliqué | > 3 % | > 6 % |
-| Problèmes | au moins 1 nouveau | plus de 4 bloquants |
+| Problèmes | au moins 1 nouveau | au moins 1 bloquant |
 | Points de sécurité sensibles | non vérifiés | – |
 | Note de maintenabilité | – | moins bonne que A |
 

@@ -1,6 +1,7 @@
 package com.skillquest.jobboard.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -80,6 +81,8 @@ class JobGeocodingSchedulerTest {
     void aDatabaseFailureDoesNotEscapeTheScheduledRun() {
         when(jobs.findByLatitudeIsNull()).thenThrow(new IllegalStateException("mongo indisponible"));
 
-        new JobGeocodingScheduler(jobs, geocoding).geocodePendingJobs();
+        JobGeocodingScheduler scheduler = new JobGeocodingScheduler(jobs, geocoding);
+
+        assertThatCode(scheduler::geocodePendingJobs).doesNotThrowAnyException();
     }
 }

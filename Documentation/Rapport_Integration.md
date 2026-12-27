@@ -14,7 +14,7 @@ entretien, décision, avec les e-mails et les notifications.
 | API d'`auth-service` | 64 contrôles sur 64 réussis |
 | Communications REST et RabbitMQ (`tests/test_communications.py --pannes`) | 15 contrôles sur 15 réussis, panne de RabbitMQ comprise |
 | Pipeline Jenkins | Réussi ; il s'arrête bien quand un test échoue |
-| SonarQube | Quality Gate accepté ; couverture 72 % (Java) et 87 % (service Node, pages web exclues) |
+| SonarQube | Quality Gate accepté ; aucun problème ouvert ; couverture 76 % (Java) et 87 % (service Node, pages web exclues) |
 | Parcours complet entre services (API) | 41 contrôles sur 41 réussis, à partir de bases vides |
 | Pages dans Chrome | Tous les comportements testés sont corrects ; seule erreur console : `favicon.ico` absent |
 
@@ -115,6 +115,5 @@ identifiants. Le retour OAuth a été simulé et les e-mails ont été vérifié
 7. Personne n'émet encore `UserReportedAbuseEvent` : `community-service` n'est pas développé. La réception a été testée avec
    des messages publiés à la main.
 8. Les pages existent en double (`Frontend/` et `auth-service/.../static/`) et doivent être copiées à la main.
-9. SonarQube signale encore 3 bugs et 1 vulnérabilité en Java, 4 bugs et 5 vulnérabilités en JavaScript, à examiner par
-   l'équipe (`CertificateService`, `GeocodingClient`, `consumer.js`, `eureka.js`, `jobs-student.html`...). La vulnérabilité
-   Java (CSRF désactivé) est normale pour une API sans cookie de session.
+9. Les 24 problèmes signalés par SonarQube sont traités. Deux alertes sont justifiées dans le code au lieu d'être
+   corrigées : CSRF désactivé dans auth-service (API sans cookie de session) et SMTP sans TLS vers le serveur local.

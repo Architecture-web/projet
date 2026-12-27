@@ -10,6 +10,14 @@ export function localIpAddress(interfaces = networkInterfaces()) {
   return address?.address ?? '127.0.0.1';
 }
 
+function withoutTrailingSlashes(url) {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') {
+    end--;
+  }
+  return url.slice(0, end);
+}
+
 export function buildInstance({ port, ipAddress }) {
   const baseUrl = `http://${ipAddress}:${port}`;
   return {
@@ -37,7 +45,7 @@ export function buildInstance({ port, ipAddress }) {
 export function startEurekaRegistration({ url, port, ipAddress = localIpAddress(), intervalMs = 10_000,
   fetchFn = fetch, logger = console }) {
   const instance = buildInstance({ port, ipAddress });
-  const appUrl = `${url.replace(/\/+$/, '')}/apps/${APP}`;
+  const appUrl = `${withoutTrailingSlashes(url)}/apps/${APP}`;
   const instanceUrl = `${appUrl}/${instance.instanceId}`;
   let registered = false;
   let warned = false;
@@ -87,7 +95,7 @@ export function startEurekaRegistration({ url, port, ipAddress = localIpAddress(
     return pending;
   }
 
-  beat();
+  void beat(); // runBeat gère elle-même ses erreurs
   const timer = setInterval(beat, intervalMs);
   timer.unref?.();
 

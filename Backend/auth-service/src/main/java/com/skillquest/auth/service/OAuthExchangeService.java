@@ -90,51 +90,15 @@ public class OAuthExchangeService {
      * Traitement du callback GitHub réel
      */
     public AuthResponse processGitHubCallback(String code) {
-        String tokenUrl = "https://github.com/login/oauth/access_token";
-        String callback = baseCallbackUrl + "/github/callback";
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
-        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
-
         MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
         body.add("client_id", githubClientId);
         body.add("client_secret", githubClientSecret);
         body.add("code", code);
-        body.add("redirect_uri", callback);
-
-        HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(body, headers);
+        body.add("redirect_uri", baseCallbackUrl + "/github/callback");
 
         try {
-            ResponseEntity<Map<String, Object>> tokenResponse = restTemplate.exchange(
-                tokenUrl,
-                HttpMethod.POST,
-                request,
-                new ParameterizedTypeReference<>() {}
-            );
-
-            Map<String, Object> tokenBody = tokenResponse.getBody();
-            if (tokenBody == null || !tokenBody.containsKey("access_token")) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Impossible de récupérer le token GitHub");
-            }
-
-            String accessToken = (String) tokenBody.get("access_token");
-
-            HttpHeaders authHeaders = new HttpHeaders();
-            authHeaders.setBearerAuth(accessToken);
-            HttpEntity<Void> authRequest = new HttpEntity<>(authHeaders);
-
-            ResponseEntity<Map<String, Object>> userResponse = restTemplate.exchange(
-                "https://api.github.com/user",
-                HttpMethod.GET,
-                authRequest,
-                new ParameterizedTypeReference<>() {}
-            );
-
-            Map<String, Object> userMap = userResponse.getBody();
-            if (userMap == null) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Profil GitHub inaccessible");
-            }
+            HttpEntity<Void> authRequest = requestAccess("GitHub", "https://github.com/login/oauth/access_token", body);
+            Map<String, Object> userMap = fetchProfile("GitHub", "https://api.github.com/user", authRequest);
 
             String login = (String) userMap.get("login");
             String name = (String) userMap.get("name");
@@ -192,51 +156,16 @@ public class OAuthExchangeService {
      * Traitement du callback Google réel
      */
     public AuthResponse processGoogleCallback(String code) {
-        String tokenUrl = "https://oauth2.googleapis.com/token";
-        String callback = baseCallbackUrl + "/google/callback";
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
-
         MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
         body.add("client_id", googleClientId);
         body.add("client_secret", googleClientSecret);
         body.add("code", code);
         body.add("grant_type", "authorization_code");
-        body.add("redirect_uri", callback);
-
-        HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(body, headers);
+        body.add("redirect_uri", baseCallbackUrl + "/google/callback");
 
         try {
-            ResponseEntity<Map<String, Object>> tokenResponse = restTemplate.exchange(
-                tokenUrl,
-                HttpMethod.POST,
-                request,
-                new ParameterizedTypeReference<>() {}
-            );
-
-            Map<String, Object> tokenBody = tokenResponse.getBody();
-            if (tokenBody == null || !tokenBody.containsKey("access_token")) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Impossible de récupérer le token Google");
-            }
-
-            String accessToken = (String) tokenBody.get("access_token");
-
-            HttpHeaders authHeaders = new HttpHeaders();
-            authHeaders.setBearerAuth(accessToken);
-            HttpEntity<Void> authRequest = new HttpEntity<>(authHeaders);
-
-            ResponseEntity<Map<String, Object>> userResponse = restTemplate.exchange(
-                "https://www.googleapis.com/oauth2/v3/userinfo",
-                HttpMethod.GET,
-                authRequest,
-                new ParameterizedTypeReference<>() {}
-            );
-
-            Map<String, Object> userMap = userResponse.getBody();
-            if (userMap == null) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Profil Google inaccessible");
-            }
+            HttpEntity<Void> authRequest = requestAccess("Google", "https://oauth2.googleapis.com/token", body);
+            Map<String, Object> userMap = fetchProfile("Google", "https://www.googleapis.com/oauth2/v3/userinfo", authRequest);
 
             String email = (String) userMap.get("email");
             if (email == null || email.isBlank()) {
@@ -269,5 +198,30 @@ public class OAuthExchangeService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Erreur Google OAuth : " + e.getMessage());
         }
     }
-}
 
+    /** Échange le code d'autorisation contre un jeton d'accès ; renvoie la requête authentifiée à utiliser ensuite. */
+    private HttpEntity<Void> requestAccess(String provider, String tokenUrl, MultiValueMap<String, String> body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+
+        Map<String, Object> tokenBody = restTemplate.exchange(tokenUrl, HttpMethod.POST, new HttpEntity<>(body, headers),
+            new ParameterizedTypeReference<Map<String, Object>>() {}).getBody();
+        if (tokenBody == null || !tokenBody.containsKey("access_token")) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Impossible de récupérer le token " + provider);
+        }
+
+        HttpHeaders authHeaders = new HttpHeaders();
+        authHeaders.setBearerAuth((String) tokenBody.get("access_token"));
+        return new HttpEntity<>(authHeaders);
+    }
+
+    private Map<String, Object> fetchProfile(String provider, String profileUrl, HttpEntity<Void> authRequest) {
+        Map<String, Object> profile = restTemplate.exchange(profileUrl, HttpMethod.GET, authRequest,
+            new ParameterizedTypeReference<Map<String, Object>>() {}).getBody();
+        if (profile == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Profil " + provider + " inaccessible");
+        }
+        return profile;
+    }
+}

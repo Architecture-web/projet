@@ -28,8 +28,7 @@ CONDITIONS = [
     ("coverage", "LT", "70"),
     ("duplicated_lines_density", "GT", "6"),
     ("software_quality_maintainability_rating", "GT", "1"),  # note A obligatoire
-    # 4 problèmes bloquants existent en Java : baisser ce seuil à chaque correction, jusqu'à 0
-    ("software_quality_blocker_issues", "GT", "4"),
+    ("software_quality_blocker_issues", "GT", "0"),  # aucun problème bloquant
 ]
 
 

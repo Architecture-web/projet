@@ -6,37 +6,13 @@
   <title>Dashboard Étudiant — SkillQuest</title>
   
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="jobs-common.css">
+  <script src="jobs-common.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
 
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Inter"', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          }
-        }
-      }
-    }
-  </script>
-
-  <style>
-    body { background-color: #f8fafc; color: #0f172a; }
-    .card-clean {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 1rem;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .card-clean:hover {
-      border-color: #cbd5e1;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
-    }
-  </style>
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col">
 
@@ -407,74 +383,12 @@
   </main>
 
   <script>
-    // Capture des paramètres OAuth si redirection directe depuis le backend
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('token') && urlParams.get('user')) {
-      localStorage.setItem('skillquest_token', urlParams.get('token'));
-      if (urlParams.get('refresh')) localStorage.setItem('skillquest_refresh', urlParams.get('refresh'));
-      localStorage.setItem('skillquest_user', urlParams.get('user'));
-      window.history.replaceState({}, document.title, window.location.pathname);
+    // Un recruteur ou un administrateur n'a rien à faire ici (les routes étudiant lui répondent 403)
+    const isStudent = roles => roles.includes('ROLE_STUDENT') || !(roles.includes('ROLE_RECRUITER') || roles.includes('ROLE_ADMIN'));
+    if (JobsCommon.requireRole(isStudent, 'dashboard-recruiter.html')) {
+      JobsCommon.showUser({ nameIds: ['studentName', 'welcomeName'], avatarId: 'studentAvatar', fallback: 'Étudiant' });
     }
-
-    // Protection de session : Vérifie la présence du token (y compris retour navigateur / bfcache)
-    function ensureAuthenticated() {
-      const currentToken = localStorage.getItem('skillquest_token');
-      const currentUser = localStorage.getItem('skillquest_user');
-      if (!currentToken || !currentUser) {
-        window.location.replace("index.html");
-        return false;
-      }
-      // Un recruteur ou un administrateur n'a rien à faire ici (les routes étudiant lui répondent 403) :
-      // on l'envoie vers son propre espace
-      try {
-        const roles = JSON.parse(currentUser).roles || [];
-        if (!roles.includes('ROLE_STUDENT') && (roles.includes('ROLE_RECRUITER') || roles.includes('ROLE_ADMIN'))) {
-          window.location.replace("dashboard-recruiter.html");
-          return false;
-        }
-      } catch (e) { /* session illisible : la suite de la page la signale */ }
-      return true;
-    }
-
-    window.addEventListener('pageshow', () => {
-      ensureAuthenticated();
-    });
-
-    if (ensureAuthenticated()) {
-      try {
-        const user = JSON.parse(localStorage.getItem('skillquest_user'));
-        document.getElementById('studentName').textContent = user.fullName || user.email || 'Étudiant';
-        document.getElementById('welcomeName').textContent = user.fullName || user.email || 'Étudiant';
-        if (user.avatarUrl) {
-          document.getElementById('studentAvatar').src = user.avatarUrl;
-        }
-      } catch (e) {
-        console.error("Erreur de parsing de session", e);
-      }
-    }
-
-    async function logout() {
-      const accessToken = localStorage.getItem('skillquest_token');
-      const refreshToken = localStorage.getItem('skillquest_refresh');
-      if (refreshToken || accessToken) {
-        try {
-          await fetch('http://localhost:8081/api/auth/logout', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {})
-            },
-            body: JSON.stringify({ refreshToken: refreshToken || '' })
-          });
-        } catch (e) {
-          console.warn('Logout API error:', e);
-        }
-      }
-      localStorage.removeItem('skillquest_token');
-      localStorage.removeItem('skillquest_refresh');
-      localStorage.removeItem('skillquest_user');
-      window.location.replace("index.html");
-    }
+    const logout = JobsCommon.logout;
 
     lucide.createIcons();
   </script>
@@ -482,82 +396,10 @@
   <!-- Module Job Board & Recruitment : offres recommandées et candidatures (job-board-service, port 8085) -->
   <script>
   (function () {
-    const JOB_API = 'http://localhost:8085';
-    const CONTRACTS = { CDI: 'CDI', CDD: 'CDD', INTERNSHIP: 'Stage', PFE: 'PFE', APPRENTICESHIP: 'Alternance', FREELANCE: 'Freelance' };
-    const WORK_MODES = { ON_SITE: 'Sur place', HYBRID: 'Hybride', REMOTE: 'Télétravail' };
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('fr-FR') : '';
+    const { CONTRACTS, WORK_MODES, $, esc, fmtDate } = JobsCommon;
+    const { toast, jobApi } = JobsCommon.createClient({ toastId: 'jsToast' });
     let mode = 'matched';
     const applied = new Set();
-
-    function toast(message, ok) {
-      let box = $('jsToast');
-      if (!box) {
-        box = document.createElement('div');
-        box.id = 'jsToast';
-        box.className = 'fixed bottom-5 right-5 z-50 space-y-2';
-        document.body.appendChild(box);
-      }
-      const el = document.createElement('div');
-      el.className = 'px-4 py-2.5 rounded-lg text-xs font-semibold text-white shadow-lg max-w-sm ' + (ok ? 'bg-emerald-600' : 'bg-red-600');
-      el.textContent = message;
-      box.appendChild(el);
-      setTimeout(() => el.remove(), 4500);
-    }
-
-    // Renouvellement automatique de la session (le token d'accès dure 15 minutes).
-    // Le refresh token est à usage unique côté auth-service : un seul renouvellement à la fois, même entre onglets.
-    const AUTH_API = 'http://localhost:8081';
-    let refreshing = null;
-    function refreshSession(usedToken) {
-      const run = async () => {
-        if (localStorage.getItem('skillquest_token') !== usedToken) return; // déjà renouvelé par un autre appel ou onglet
-        const rt = localStorage.getItem('skillquest_refresh');
-        if (!rt) throw new Error('pas de refresh token');
-        const res = await fetch(AUTH_API + '/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
-        if (!res.ok) throw new Error('renouvellement refusé');
-        const d = await res.json();
-        localStorage.setItem('skillquest_token', d.accessToken);
-        if (d.refreshToken) localStorage.setItem('skillquest_refresh', d.refreshToken);
-      };
-      if (!refreshing) {
-        refreshing = (navigator.locks ? navigator.locks.request('skillquest-refresh', run) : run()).finally(() => { refreshing = null; });
-      }
-      return refreshing;
-    }
-    let expiredShown = false;
-    function sessionExpired() {
-      if (expiredShown) return;
-      expiredShown = true;
-      toast('Session expirée : vous allez être redirigé vers la connexion.', false);
-      setTimeout(() => { try { logout(); } catch (e) { window.location.replace('index.html'); } }, 2500);
-    }
-
-    async function jobApi(path, method, retried) {
-      const used = localStorage.getItem('skillquest_token');
-      let res;
-      try {
-        res = await fetch(JOB_API + path, { method: method || 'GET', headers: { 'Authorization': 'Bearer ' + used } });
-      } catch (e) {
-        throw new Error('Le module Job Board (port 8085) ne répond pas. Vérifiez qu\'il est démarré.');
-      }
-      const text = await res.text();
-      let data = null;
-      try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
-      if (!res.ok) {
-        if (res.status === 401) {
-          if (!retried) {
-            try { await refreshSession(used); } catch (e) { sessionExpired(); throw new Error('Session expirée : reconnectez-vous.'); }
-            return jobApi(path, method, true);
-          }
-          sessionExpired();
-          throw new Error('Session expirée : reconnectez-vous.');
-        }
-        throw new Error((data && data.message) || ('Erreur ' + res.status));
-      }
-      return data;
-    }
 
     const chip = s => '<span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-mono">' + esc(s) + '</span>';
     const scoreStyle = n => n >= 80 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : n >= 50 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-red-50 text-red-700 border-red-200';
@@ -712,7 +554,7 @@
             : empty(all.length ? 'Aucune offre recommandée ne correspond à ces filtres.'
               : 'Aucune offre recommandée pour le moment : gagnez de l\'XP et des badges pour débloquer des offres, ou parcourez toutes les offres.');
         } else if (mode === 'mine') {
-          await loadMine(box);
+          await loadMine();
         } else {
           const qs = new URLSearchParams({ size: 20 });
           if ($('jsQ').value.trim()) qs.set('q', $('jsQ').value.trim());
@@ -841,7 +683,7 @@
       if (!confirm('Retirer votre candidature ? Le recruteur sera prévenu.')) return;
       btn.disabled = true;
       try {
-        await jobApi('/api/jobs/applications/' + encodeURIComponent(btn.dataset.withdraw), 'DELETE');
+        await jobApi('/api/jobs/applications/' + encodeURIComponent(btn.dataset.withdraw), { method: 'DELETE' });
         toast('Candidature retirée', true);
         load();
       } catch (err) { toast(err.message, false); btn.disabled = false; }
@@ -888,7 +730,7 @@
       if (!btn) return;
       btn.disabled = true;
       try {
-        const r = await jobApi('/api/jobs/' + encodeURIComponent(btn.dataset.apply) + '/apply', 'POST');
+        const r = await jobApi('/api/jobs/' + encodeURIComponent(btn.dataset.apply) + '/apply', { method: 'POST' });
         applied.add(btn.dataset.apply);
         btn.textContent = 'Candidature envoyée';
         toast('Candidature envoyée — compatibilité : ' + r.matchingScore + ' %', true);

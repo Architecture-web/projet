@@ -12,6 +12,13 @@ function requireText(event, field) {
   return value.trim();
 }
 
+/** Forme nom@domaine.ext, sans espace. Le temps de calcul reste proportionnel à la longueur du texte. */
+export function isEmail(value) {
+  const [local, domain, ...rest] = value.split('@');
+  return rest.length === 0 && Boolean(local) && Boolean(domain) && !/\s/.test(value)
+    && domain.slice(1, -1).includes('.');
+}
+
 /**
  * Vérifie et normalise un JobMatchFoundEvent publié par job-board-service.
  * @throws {InvalidEventError} si l'événement est inexploitable (il sera alors écarté, pas rejoué)
@@ -40,7 +47,7 @@ function parseOfferEvent(raw, expectedType) {
     throw new InvalidEventError(`type d'événement inattendu : ${raw.eventType}`);
   }
   const email = requireText(raw, 'candidateEmail');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!isEmail(email)) {
     throw new InvalidEventError(`adresse e-mail invalide : ${email}`);
   }
   return {
@@ -81,7 +88,7 @@ export function parseStatusChangedEvent(raw) {
     throw new InvalidEventError(`type d'événement inattendu : ${raw.eventType}`);
   }
   const email = typeof raw.candidateEmail === 'string' ? raw.candidateEmail.trim() : '';
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+  const validEmail = isEmail(email) ? email : null;
   return {
     eventId: requireText(raw, 'eventId'),
     applicationId: requireText(raw, 'applicationId'),

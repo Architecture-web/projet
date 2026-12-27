@@ -91,7 +91,7 @@ export function startConsumer({ config, handler, statusHandler, invitationHandle
     }
   }
 
-  connect();
+  void connect(); // gère elle-même ses erreurs et ses nouvelles tentatives
 
   return {
     async publishDispatched(event) {

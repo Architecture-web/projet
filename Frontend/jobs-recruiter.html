@@ -6,37 +6,13 @@
   <title>Espace Recruteur &amp; Entreprise — SkillQuest</title>
   
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="jobs-common.css">
+  <script src="jobs-common.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
 
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Inter"', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          }
-        }
-      }
-    }
-  </script>
-
-  <style>
-    body { background-color: #f8fafc; color: #0f172a; }
-    .card-clean {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 1rem;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .card-clean:hover {
-      border-color: #cbd5e1;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
-    }
-  </style>
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col">
 
@@ -321,72 +297,12 @@
   </main>
 
   <script>
-    // Capture des paramètres OAuth si redirection directe depuis le backend
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('token') && urlParams.get('user')) {
-      localStorage.setItem('skillquest_token', urlParams.get('token'));
-      if (urlParams.get('refresh')) localStorage.setItem('skillquest_refresh', urlParams.get('refresh'));
-      localStorage.setItem('skillquest_user', urlParams.get('user'));
-      window.history.replaceState({}, document.title, window.location.pathname);
+    // Un étudiant n'a pas accès à l'espace entreprise : retour vers son propre espace
+    const isRecruiter = roles => !roles.includes('ROLE_STUDENT') || roles.includes('ROLE_RECRUITER') || roles.includes('ROLE_ADMIN');
+    if (JobsCommon.requireRole(isRecruiter, 'dashboard-student.html')) {
+      JobsCommon.showUser({ nameIds: ['recruiterName', 'welcomeNameRecruiter'], avatarId: 'recruiterAvatar', fallback: 'Entreprise' });
     }
-
-    function ensureAuthenticated() {
-      const currentToken = localStorage.getItem('skillquest_token');
-      const currentUser = localStorage.getItem('skillquest_user');
-      if (!currentToken || !currentUser) {
-        window.location.replace("index.html");
-        return false;
-      }
-      // Un étudiant n'a pas accès à l'espace entreprise : retour vers son propre espace
-      try {
-        const roles = JSON.parse(currentUser).roles || [];
-        if (roles.includes('ROLE_STUDENT') && !roles.includes('ROLE_RECRUITER') && !roles.includes('ROLE_ADMIN')) {
-          window.location.replace("dashboard-student.html");
-          return false;
-        }
-      } catch (e) { /* session illisible : la suite de la page la signale */ }
-      return true;
-    }
-
-    window.addEventListener('pageshow', () => {
-      ensureAuthenticated();
-    });
-
-    if (ensureAuthenticated()) {
-      try {
-        const user = JSON.parse(localStorage.getItem('skillquest_user'));
-        document.getElementById('recruiterName').textContent = user.fullName || user.email || 'Entreprise';
-        document.getElementById('welcomeNameRecruiter').textContent = user.fullName || user.email || 'Entreprise Partenaire';
-        if (user.avatarUrl) {
-          document.getElementById('recruiterAvatar').src = user.avatarUrl;
-        }
-      } catch (e) {
-        console.error("Erreur de parsing", e);
-      }
-    }
-
-    async function logout() {
-      const accessToken = localStorage.getItem('skillquest_token');
-      const refreshToken = localStorage.getItem('skillquest_refresh');
-      if (refreshToken || accessToken) {
-        try {
-          await fetch('http://localhost:8081/api/auth/logout', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {})
-            },
-            body: JSON.stringify({ refreshToken: refreshToken || '' })
-          });
-        } catch (e) {
-          console.warn('Logout API error:', e);
-        }
-      }
-      localStorage.removeItem('skillquest_token');
-      localStorage.removeItem('skillquest_refresh');
-      localStorage.removeItem('skillquest_user');
-      window.location.replace("index.html");
-    }
+    const logout = JobsCommon.logout;
 
     lucide.createIcons();
   </script>
@@ -394,87 +310,14 @@
   <!-- Module Job Board & Recruitment : offres, candidatures et statuts (job-board-service, port 8085) -->
   <script>
   (function () {
-    const JOB_API = 'http://localhost:8085';
-    const AUTH_API = 'http://localhost:8081';
-    const CONTRACTS = { CDI: 'CDI', CDD: 'CDD', INTERNSHIP: 'Stage', PFE: 'PFE', APPRENTICESHIP: 'Alternance', FREELANCE: 'Freelance' };
-    const WORK_MODES = { ON_SITE: 'Sur place', HYBRID: 'Hybride', REMOTE: 'Télétravail' };
+    const { AUTH_API, CONTRACTS, WORK_MODES, $, esc, fmtDate } = JobsCommon;
+    const { toast, jobApi } = JobsCommon.createClient({
+      toastId: 'jbToast',
+      forbiddenMessage: 'Action réservée à l\'administrateur. Reconnectez-vous si votre rôle vient de changer.'
+    });
     const STATUSES = { UNDER_REVIEW: 'En cours d\'examen', INTERVIEW: 'Entretien', ACCEPTED: 'Accepté', REJECTED: 'Refusé' };
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('fr-FR') : '';
     const names = {};            // id candidat -> nom complet
     const appsByJob = {};        // id offre -> candidatures
-
-    function toast(message, ok) {
-      let box = $('jbToast');
-      if (!box) {
-        box = document.createElement('div');
-        box.id = 'jbToast';
-        box.className = 'fixed bottom-5 right-5 z-50 space-y-2';
-        document.body.appendChild(box);
-      }
-      const el = document.createElement('div');
-      el.className = 'px-4 py-2.5 rounded-lg text-xs font-semibold text-white shadow-lg max-w-sm ' + (ok ? 'bg-emerald-600' : 'bg-red-600');
-      el.textContent = message;
-      box.appendChild(el);
-      setTimeout(() => el.remove(), 4500);
-    }
-
-    // Renouvellement automatique de la session (le token d'accès dure 15 minutes).
-    // Le refresh token est à usage unique côté auth-service : un seul renouvellement à la fois, même entre onglets.
-    let refreshing = null;
-    function refreshSession(usedToken) {
-      const run = async () => {
-        if (localStorage.getItem('skillquest_token') !== usedToken) return; // déjà renouvelé par un autre appel ou onglet
-        const rt = localStorage.getItem('skillquest_refresh');
-        if (!rt) throw new Error('pas de refresh token');
-        const res = await fetch(AUTH_API + '/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
-        if (!res.ok) throw new Error('renouvellement refusé');
-        const d = await res.json();
-        localStorage.setItem('skillquest_token', d.accessToken);
-        if (d.refreshToken) localStorage.setItem('skillquest_refresh', d.refreshToken);
-      };
-      if (!refreshing) {
-        refreshing = (navigator.locks ? navigator.locks.request('skillquest-refresh', run) : run()).finally(() => { refreshing = null; });
-      }
-      return refreshing;
-    }
-    let expiredShown = false;
-    function sessionExpired() {
-      if (expiredShown) return;
-      expiredShown = true;
-      toast('Session expirée : vous allez être redirigé vers la connexion.', false);
-      setTimeout(() => { try { logout(); } catch (e) { window.location.replace('index.html'); } }, 2500);
-    }
-
-    async function jobApi(path, opts, retried) {
-      opts = opts || {};
-      const used = localStorage.getItem('skillquest_token');
-      const headers = { 'Authorization': 'Bearer ' + used };
-      if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-      let res;
-      try {
-        res = await fetch(JOB_API + path, { method: opts.method || 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
-      } catch (e) {
-        throw new Error('Le module Job Board (port 8085) ne répond pas. Vérifiez qu\'il est démarré.');
-      }
-      const text = await res.text();
-      let data = null;
-      try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
-      if (!res.ok) {
-        if (res.status === 401) {
-          if (!retried) {
-            try { await refreshSession(used); } catch (e) { sessionExpired(); throw new Error('Session expirée : reconnectez-vous.'); }
-            return jobApi(path, opts, true);
-          }
-          sessionExpired();
-          throw new Error('Session expirée : reconnectez-vous.');
-        }
-        if (res.status === 403) throw new Error((data && data.message) || 'Action réservée à l\'administrateur. Reconnectez-vous si votre rôle vient de changer.');
-        throw new Error((data && data.message) || ('Erreur ' + res.status));
-      }
-      return data;
-    }
 
     async function candidateName(id) {
       if (names[id]) return names[id];

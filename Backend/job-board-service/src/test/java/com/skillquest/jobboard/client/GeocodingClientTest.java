@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.skillquest.jobboard.client.GeocodingClient.Coordinates;
@@ -117,6 +118,20 @@ class GeocodingClientTest {
         long start = System.nanoTime();
         client.locate("A");
         client.locate("B");
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+
+        assertThat(elapsedMs).isGreaterThanOrEqualTo(380);
+    }
+
+    @Test
+    void simultaneousCallsAreSpacedToo() {
+        GeocodingClient client = client(true, Duration.ofMillis(200));
+
+        long start = System.nanoTime();
+        CompletableFuture.allOf(
+                CompletableFuture.runAsync(() -> client.locate("A")),
+                CompletableFuture.runAsync(() -> client.locate("B")),
+                CompletableFuture.runAsync(() -> client.locate("C"))).join();
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
 
         assertThat(elapsedMs).isGreaterThanOrEqualTo(380);

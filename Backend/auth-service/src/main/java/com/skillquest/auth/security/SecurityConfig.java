@@ -29,6 +29,11 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * La protection CSRF est inutile ici : l'API est sans session ni cookie. L'identité vient de l'en-tête
+     * Authorization (JWT) ou X-Internal-Key, qu'un navigateur n'ajoute jamais tout seul à une requête d'un autre site.
+     */
+    @SuppressWarnings("java:S4502")
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProvider jwtProvider,
                                                    @Value("${app.internal-api-key}") String internalKey) throws Exception {

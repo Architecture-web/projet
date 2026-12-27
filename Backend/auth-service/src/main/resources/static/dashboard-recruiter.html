@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="skillquest.css">
   <style>
     .nav-link { color: #64748b; font-weight: 600; font-size: .85rem; padding: .45rem .75rem; border-radius: 9px; transition: all .15s; }
@@ -129,6 +129,7 @@
 
           <div class="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div class="text-sm font-semibold text-slate-900 mb-2">Emplacement de l'entreprise <span class="text-slate-400 font-normal">(facultatif)</span></div>
+            <label class="sr-only" for="jSearch">Rechercher un lieu</label>
             <div class="flex gap-2 mb-2">
               <input id="jSearch" placeholder="Rechercher un lieu (ex. Sousse, Tunisie)" class="field">
               <button type="button" onclick="searchPlace()" class="btn btn-primary shrink-0">Rechercher</button>
@@ -153,7 +154,7 @@
   </main>
 
   <!-- ============================ PLANIFIER UN ENTRETIEN ============================ -->
-  <div id="interviewModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" onclick="if (event.target === this) closeInterview(false)">
+  <div id="interviewModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
     <div class="card-clean w-full max-w-md p-6 shadow-xl bg-white" role="dialog" aria-modal="true" aria-labelledby="ivTitle">
       <h3 id="ivTitle" class="sq-title">Planifier l'entretien</h3>
       <p id="interviewFor" class="sq-subtitle mt-1"></p>
@@ -374,6 +375,10 @@
       if (interviewResolve) interviewResolve(null);
       interviewResolve = null;
     }
+    // Clic en dehors de la fenêtre ou touche Échap : fermer
+    document.getElementById('interviewModal').addEventListener('click', e => {
+      if (e.target === e.currentTarget) closeInterview(false);
+    });
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && !document.getElementById('interviewModal').classList.contains('hidden')) closeInterview(false);
     });
@@ -382,7 +387,7 @@
       if (!form) return;
       // heure de Tunis (UTC+1, pas d'heure d'été)
       const iso = new Date(form.date + 'T' + form.time + ':00+01:00');
-      if (isNaN(iso.getTime())) { alert('Date invalide'); return; }
+      if (Number.isNaN(iso.getTime())) { alert('Date invalide'); return; }
       try {
         await jobApi('/api/jobs/' + jobId + '/applications/' + applicationId + '/status', {
           method: 'PATCH', body: JSON.stringify({ status: 'INTERVIEW', interviewAt: iso.toISOString(), interviewLocation: form.place })

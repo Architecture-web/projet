@@ -96,7 +96,7 @@ public class CertificateService {
 
     /** Delivre le certificat si l'etudiant y a droit et ne l'a pas encore. */
     public CertificationProgress evaluate(UUID userId, String courseId, boolean propagateFailures) {
-        CertificationProgress progress = progress(userId, courseId);
+        CertificationProgress progress = readProgress(userId, courseId);
         if (!progress.eligible() || progress.certificateId() != null) {
             return progress;
         }
@@ -114,12 +114,21 @@ public class CertificateService {
         } catch (DataIntegrityViolationException ex) {
             log.info("Certificate for user={} course={} was issued concurrently", userId, courseId);
         }
-        return progress(userId, courseId);
+        return readProgress(userId, courseId);
     }
 
     /** Progression de l'etudiant vers le certificat d'un cours. */
     @Transactional(readOnly = true)
     public CertificationProgress progress(UUID userId, String courseId) {
+        return computeProgress(userId, courseId);
+    }
+
+    /** Appel interne : @Transactional n'agit pas entre methodes d'une meme classe, la transaction est donc explicite. */
+    private CertificationProgress readProgress(UUID userId, String courseId) {
+        return transactionTemplate.execute(status -> computeProgress(userId, courseId));
+    }
+
+    private CertificationProgress computeProgress(UUID userId, String courseId) {
         boolean completed = completionRepository.findByUserIdAndCourseId(userId, courseId).isPresent();
         List<Quiz> quizzes = quizRepository.findByCourseIdOrderByCreatedAtAsc(courseId);
 

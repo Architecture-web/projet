@@ -120,7 +120,7 @@ class SecuredApiTest extends IntegrationTestBase {
         String session = mvc.perform(post("/api/quizzes/" + quizId + "/start").header("Authorization", studentAuth))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        String sessionToken = session.replaceAll(".*\"sessionToken\":\"([^\"]+)\".*", "$1");
+        String sessionToken = mapper.readTree(session).get("sessionToken").asText();
 
         mvc.perform(post("/api/quizzes/" + quizId + "/attempts").header("Authorization", studentAuth)
                         .header("X-Quiz-Session", sessionToken)

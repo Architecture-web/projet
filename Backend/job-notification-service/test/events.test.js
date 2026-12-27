@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { InvalidEventError, parseJobMatchEvent } from '../src/events.js';
+import { InvalidEventError, isEmail, parseJobMatchEvent } from '../src/events.js';
 import { validEvent } from '../testing/helpers.js';
 
 test('un événement valide est normalisé', () => {
@@ -51,4 +51,13 @@ test('la date limite est conservée si elle est au format AAAA-MM-JJ, sinon igno
   assert.equal(parseJobMatchEvent(validEvent({ applicationDeadline: '2026-12-31' })).applicationDeadline, '2026-12-31');
   assert.equal(parseJobMatchEvent(validEvent({ applicationDeadline: 'bientôt' })).applicationDeadline, null);
   assert.equal(parseJobMatchEvent(validEvent()).applicationDeadline, null);
+});
+
+test('isEmail accepte et refuse les mêmes adresses que l\'ancienne expression régulière', () => {
+  const former = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const pieces = ['', 'a', '.', '@', ' ', 'a.b', '\n'];
+  for (const a of pieces) for (const b of pieces) for (const c of pieces) for (const d of pieces) for (const e of pieces) {
+    const value = a + b + c + d + e;
+    assert.equal(isEmail(value), former.test(value), JSON.stringify(value));
+  }
 });

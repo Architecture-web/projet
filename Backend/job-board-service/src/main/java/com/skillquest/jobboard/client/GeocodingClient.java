@@ -25,7 +25,7 @@ public class GeocodingClient {
 
     private final RestClient restClient;
     private final GeocodingProperties props;
-    private long lastCallAt = 0;
+    private long nextCallAt = 0;
 
     public GeocodingClient(GeocodingProperties props) {
         this.props = props;
@@ -60,9 +60,9 @@ public class GeocodingClient {
         }
     }
 
-    /** Une requête à la fois, espacées de {@code minInterval} (Nominatim : une requête par seconde au maximum). */
-    private synchronized void awaitTurn() {
-        long wait = lastCallAt + props.minInterval().toMillis() - System.currentTimeMillis();
+    /** Attend son tour : les requêtes sont espacées de {@code minInterval} (Nominatim : une requête par seconde au maximum). */
+    private void awaitTurn() {
+        long wait = reserveTurn();
         if (wait > 0) {
             try {
                 Thread.sleep(wait);
@@ -70,7 +70,14 @@ public class GeocodingClient {
                 Thread.currentThread().interrupt();
             }
         }
-        lastCallAt = System.currentTimeMillis();
+    }
+
+    /** Réserve le prochain créneau et renvoie l'attente en ms. Le verrou n'est pas gardé pendant l'attente. */
+    private synchronized long reserveTurn() {
+        long now = System.currentTimeMillis();
+        long turn = Math.max(now, nextCallAt);
+        nextCallAt = turn + props.minInterval().toMillis();
+        return turn - now;
     }
 
     public record Coordinates(double latitude, double longitude) {

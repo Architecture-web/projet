@@ -36,7 +36,8 @@ export function isRealSmtp(smtp) {
  * facile à remplacer dans les tests.
  */
 export function createMailer(smtp) {
-  const transport = nodemailer.createTransport(buildTransportOptions(smtp));
+  // Sans TLS uniquement vers le serveur local de développement ; ailleurs, buildTransportOptions impose TLS
+  const transport = nodemailer.createTransport(buildTransportOptions(smtp)); // NOSONAR
 
   return {
     async send({ to, subject, text, html }) {
