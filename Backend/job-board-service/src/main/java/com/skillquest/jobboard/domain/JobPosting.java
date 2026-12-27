@@ -89,9 +89,10 @@ public class JobPosting {
         this.moderation = ModerationStatus.APPROVED;
     }
 
-    /** Offre proposée par un recruteur : elle reste invisible jusqu'à la décision de l'administrateur. */
+    /** Offre proposée ou modifiée par un recruteur : elle reste invisible jusqu'à la décision de l'administrateur. */
     public void submitForReview() {
         this.moderation = ModerationStatus.PENDING;
+        this.rejectionReason = null;
         this.open = false;
     }
 

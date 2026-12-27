@@ -103,7 +103,8 @@ pipeline {
                 // L'étiquette « revision » indique le commit contenu dans chaque image
                 sh '''
                     for service in $(docker/app-services.sh); do
-                      docker build --label com.skillquest.ci=true --label org.opencontainers.image.revision=$GIT_COMMIT \
+                      # « frontend » : pages web, utilisées seulement par auth-service
+                      docker build --build-context frontend=Frontend --label com.skillquest.ci=true --label org.opencontainers.image.revision=$GIT_COMMIT \
                         -t "skillquest/$service" "Backend/$service"
                     done
                 '''

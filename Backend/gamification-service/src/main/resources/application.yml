@@ -42,7 +42,7 @@ gamification:
   certificate:
     # Clé HMAC-SHA256 qui signe chaque certificat : à changer en production !
     secret: ${CERTIFICATE_SECRET:change-me-in-production}
-    verification-base-url: ${PUBLIC_BASE_URL:http://localhost:8084}
+    verification-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
     # Moyenne minimale des meilleurs scores aux quiz du cours pour obtenir le certificat
     min-average-score: 80
   messaging:

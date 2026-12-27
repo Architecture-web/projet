@@ -19,10 +19,11 @@ Ce microservice assure la diffusion d'alertes instantanées dans le navigateur v
 - **Déjà développé et testé :**
   - consommation de `JobMatchFoundEvent` (émis par `job-board-service` pour chaque étudiant qui remplit les règles de recrutement d'une nouvelle offre) et **envoi de l'e-mail** correspondant ;
   - historique des notifications dans MongoDB (`skillquest_job_notifications`), **sans doublon** même si RabbitMQ livre deux fois le même événement (index unique sur `eventId`) ;
+  - e-mail au **recruteur** quand un étudiant postule (`JobApplicationSubmittedEvent`) et quand l'administrateur accepte ou refuse son offre (`JobOfferReviewedEvent`, clé `job.offer.reviewed`) ;
   - publication de `NotificationDispatchedEvent` après chaque e-mail envoyé ;
   - `GET /api/notifications` et `PUT /api/notifications/{id}/read`, protégés par le JWT de `auth-service`.
-- **Pas encore développé :** WebSocket et Redis (alertes en direct), consommation de `CodeSolutionPassedEvent`, `BadgeUnlockedEvent` et `JobApplicationSubmittedEvent`, route `POST /api/notifications/direct-email`.
-- **Lancer :** `npm install` puis `npm start` (MongoDB, RabbitMQ et un serveur SMTP requis). **Tester :** `npm test` (74 tests, sans MongoDB ni RabbitMQ).
+- **Pas encore développé :** WebSocket et Redis (alertes en direct), consommation de `CodeSolutionPassedEvent`, `BadgeUnlockedEvent`, route `POST /api/notifications/direct-email`.
+- **Lancer :** `npm install` puis `npm start` (MongoDB, RabbitMQ et un serveur SMTP requis). **Tester :** `npm test` (84 tests, sans MongoDB ni RabbitMQ).
 - **E-mails en local :** sans configuration, les e-mails vont vers un serveur SMTP de développement local (ils sont enregistrés dans un fichier, aucun e-mail réel ne part).
 - **Envoyer de vrais e-mails :** copier `.env.example` en `.env` (ignoré par git, vos identifiants ne sont jamais publiés), renseigner `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` et `MAIL_FROM`, puis vérifier avec `npm run test-mail -- adresse@exemple.com` **avant** de publier une offre. Le port 465 ouvre une connexion SSL/TLS, les autres ports exigent STARTTLS : l'identifiant et le mot de passe ne circulent jamais en clair. Avec Gmail : validation en 2 étapes, puis « mot de passe d'application » (`SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`). Mailtrap (`smtp.mailtrap.io`) sert aux tests de préproduction : il capture les e-mails dans une boîte de test et ne les livre pas.
 

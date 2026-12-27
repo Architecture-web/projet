@@ -4,6 +4,8 @@ WORKDIR /app
 COPY pom.xml .
 RUN mvn -B -ntp dependency:go-offline
 COPY src ./src
+# Pages web : contexte de construction supplémentaire « frontend » (dossier Frontend/ du projet)
+COPY --from=frontend . /Frontend
 RUN mvn -B -ntp -Dmaven.test.skip=true package
 
 # Étape 2 : exécution, avec Java seul et un utilisateur sans privilèges

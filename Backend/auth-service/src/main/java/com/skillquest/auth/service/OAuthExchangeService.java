@@ -32,7 +32,7 @@ public class OAuthExchangeService {
     private final AuthService authService;
     private final RestTemplate restTemplate;
 
-    @Value("${app.oauth.base-callback-url:http://localhost:8081/api/auth/oauth}")
+    @Value("${app.oauth.base-callback-url:http://localhost:8080/api/auth/oauth}")
     private String baseCallbackUrl;
 
     @Value("${app.oauth.github.client-id:}")

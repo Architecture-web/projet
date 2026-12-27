@@ -12,6 +12,8 @@ L'instance est publiée sous la forme `gamification-service:<port>` : la gateway
 Si Eureka est arrêté, le service démarre quand même (il réessaie en arrière-plan).
 
 ## 2. Routes à ajouter dans l'API Gateway (Spring Cloud Gateway)
+> Fait : la gateway de l'équipe est dans [Backend/api-gateway](../../api-gateway/README.md).
+
 À fusionner dans `spring.cloud.gateway.routes` du `application.yml` de la gateway :
 
 ```yaml
@@ -36,7 +38,6 @@ Remplacer `G` par l'adresse de la gateway (`http://localhost:8080`, ou son port 
 ```bash
 G=http://localhost:8080
 curl $G/api/gamification/leaderboard                                   # public -> 200
-curl -X POST $G/api/gamification/profiles -H "Content-Type: application/json" -d '{"userId":"<uuid>"}'   # 201 puis 409
 curl $G/api/quizzes                                                    # sans jeton -> 401
 TOKEN=$(curl -s -X POST $G/api/auth/login -H "Content-Type: application/json" -d '{"email":"...","password":"..."}' | jq -r .accessToken)
 curl -H "Authorization: Bearer $TOKEN" $G/api/quizzes                  # étudiant -> 200

@@ -214,20 +214,6 @@ class JobControllerSecurityTest {
     }
 
     @Test
-    void recruiterCannotManageTheOffersThemselves() throws Exception {
-        var recruiter = as("rec-1", "ROLE_RECRUITER");
-        mvc.perform(patch("/api/jobs/job-1/close").with(recruiter)).andExpect(status().isForbidden());
-        mvc.perform(patch("/api/jobs/job-1/reopen").with(recruiter)).andExpect(status().isForbidden());
-        mvc.perform(patch("/api/jobs/job-1/approve").with(recruiter)).andExpect(status().isForbidden());
-        mvc.perform(patch("/api/jobs/job-1/reject").with(recruiter)).andExpect(status().isForbidden());
-        mvc.perform(get("/api/jobs/review").with(recruiter)).andExpect(status().isForbidden());
-        mvc.perform(put("/api/jobs/job-1").with(recruiter)
-                        .contentType(MediaType.APPLICATION_JSON).content(VALID_JOB)).andExpect(status().isForbidden());
-        org.mockito.Mockito.verifyNoInteractions(jobService, applicationService);
-        // (voir recruiterManagesTheApplicationsOfHisOwnOffers pour les candidatures)
-    }
-
-    @Test
     void adminReviewsAcceptsAndRejects() throws Exception {
         var admin = as("admin-1", "ROLE_ADMIN");
         when(jobService.listForReview(com.skillquest.jobboard.domain.ModerationStatus.PENDING))
@@ -503,5 +489,17 @@ class JobControllerSecurityTest {
         mvc.perform(patch("/api/jobs/job-1/applications/app-1/status").with(student)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACCEPTED\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void recruiterCanEditCloseAndReopenButNotModerate() throws Exception {
+        mvc.perform(put("/api/jobs/job-1").with(as("rec-1", "ROLE_RECRUITER"))
+                .contentType(MediaType.APPLICATION_JSON).content(VALID_JOB)).andExpect(status().isOk());
+        mvc.perform(patch("/api/jobs/job-1/close").with(as("rec-1", "ROLE_RECRUITER"))).andExpect(status().isOk());
+        mvc.perform(patch("/api/jobs/job-1/reopen").with(as("rec-1", "ROLE_RECRUITER"))).andExpect(status().isOk());
+        mvc.perform(patch("/api/jobs/job-1/approve").with(as("rec-1", "ROLE_RECRUITER"))).andExpect(status().isForbidden());
+        mvc.perform(patch("/api/jobs/job-1/reject").with(as("rec-1", "ROLE_RECRUITER"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/jobs/review").with(as("rec-1", "ROLE_RECRUITER"))).andExpect(status().isForbidden());
+        mvc.perform(patch("/api/jobs/job-1/close").with(as("student-1", "ROLE_STUDENT"))).andExpect(status().isForbidden());
     }
 }

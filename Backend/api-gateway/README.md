@@ -1,45 +1,84 @@
 # API Gateway (Point d'Entrée Unique)
 
-## 📌 Présentation du Service
-L'**API Gateway** constitue le point de contact unique entre les clients externes (Frontend Web / Mobile) et l'écosystème de microservices de SkillQuest. Elle agit en tant que Reverse-Proxy intelligent, pare-feu applicatif et premier rempart de sécurité.
+Seule adresse que le navigateur doit connaître : **http://localhost:8080**. La gateway reçoit toutes les requêtes, les
+contrôle, puis les envoie au bon microservice. Elle demande à **Eureka** l'adresse de chaque service.
 
-- **Port d'écoute :** `8080`
-- **Responsable :** Toute l'équipe (Microservice d'infrastructure commun)
-- **Base de données :** *Aucune (Service sans état / Stateless)*
+- **Port :** `8080`
+- **Responsable :** toute l'équipe (infrastructure commune)
+- **Technologie :** Spring Cloud Gateway (Java 17). Aucune base de données ; Redis compte les requêtes.
 
----
+## Ce qu'elle fait
 
-## 🎯 Responsabilités & Fonctionnalités
+1. **Routage** vers les services (table ci-dessous), WebSocket compris, et vers les pages web.
+2. **Contrôle du jeton JWT** : jeton absent, faux ou expiré → `401`, sans déranger le service.
+3. **Limite de requêtes** par utilisateur connecté, sinon par adresse IP : 20 par seconde, avec des pointes de 100.
+   Au-delà : `429`. Si Redis est arrêté, la limite est suspendue et le site continue de fonctionner.
+4. **CORS** : un seul endroit pour les sites autorisés.
+5. **Filtrage** : `X-Internal-Key` et l'adresse IP annoncée par un client ne sont jamais transmises.
+6. **Service arrêté** → `503` au lieu d'une erreur inattendue.
 
-1. **Routage Centralisé :** Réceptionne l'ensemble du trafic externe et l'achemine vers le microservice interne approprié.
-2. **Validation des Tokens JWT :** Vérifie l'authenticité de la signature cryptographique du token avant de relayer la requête.
-3. **Injection des Headers d'Identité :** Enrichit les requêtes transmises aux services avec les en-têtes internes :
-   - `X-User-Id` : Identifiant unique de l'utilisateur connecté.
-   - `X-User-Email` : Adresse e-mail du compte.
-   - `X-User-Role` : Rôle applicatif (`ROLE_STUDENT`, `ROLE_INSTRUCTOR`, `ROLE_RECRUITER`, `ROLE_ADMIN`).
-4. **Sécurité Périmétrique :** Gestion globale des en-têtes CORS et limitation du débit de requêtes (*Rate Limiting*) pour contrer les attaques par déni de service (DDoS).
+Les services gardent leurs propres contrôles (rôle, propriétaire, jeton révoqué).
 
----
+## Routes
 
-## 🗺️ Table de Routage Interne
+| Adresse publique | Service | Jeton demandé par la gateway |
+| :--- | :--- | :--- |
+| `/`, `/*.html`, `/*.js`, `/*.css` | `auth-service` (pages web) | Non |
+| `/api/auth/**` | `auth-service` | Non : le service protège lui-même ses routes privées |
+| `/api/gamification/**`, `/api/certifications/**` | `gamification-service` | Non en lecture (`GET`), oui sinon |
+| `/api/quizzes/**`, `/api/admin/**` | `gamification-service` | Oui |
+| `/api/jobs/**` | `job-board-service` | Non pour `GET /api/jobs` et `GET /api/jobs/{id}`, oui sinon |
+| `/api/notifications/**` | `notification-service` | Oui |
+| `/api/job-notifications/**` | `job-notification-service` (reçoit `/api/notifications/**`) | Oui |
+| `/ws/notifications` | `notification-service` (WebSocket) | Le service vérifie le jeton placé dans l'URL |
+| `/api/services` | la gateway elle-même : services inscrits dans Eureka | Non |
 
-| Préfixe URL Public | Microservice Cible | Port Interne | Authentification requise ? |
-| :--- | :--- | :---: | :---: |
-| `/api/auth/**` | `auth-service` | `8081` | Non (Publique) |
-| `/api/courses/**` | `course-service` | `8082` | Oui (Lecture publique / Écriture protégée) |
-| `/api/submissions/**` | `code-execution-service` | `8083` | Oui (`ROLE_STUDENT`) |
-| `/api/gamification/**` | `gamification-service` | `8084` | Oui |
-| `/api/jobs/**` | `job-board-service` | `8085` | Oui (Lecture apprenant / Dépôt recruteur) |
-| `/api/community/**` | `community-service` | `8086` | Oui |
-| `/ws/**` | `notification-service` | `8087` | Oui (Protocole WebSocket) |
+**Fermées, même avec un jeton** (appels entre services seulement) : `/api/notifications/direct-email` et
+`POST /api/gamification/profiles`.
 
----
+### Ajouter un service
 
-## ⚙️ Configuration Requise (`.env`)
+1. Le service s'inscrit dans Eureka avec son `spring.application.name`.
+2. Ajouter une route dans [application.yml](src/main/resources/application.yml) :
 
-```properties
-PORT=8080
-JWT_SECRET=super_secret_jwt_key_skillquest_2026_very_long_secure
-CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
-RATE_LIMIT_PER_MINUTE=100
+```yaml
+        - id: course
+          uri: lb://course-service
+          predicates:
+            - Path=/api/courses/**
+          filters:
+            - *limit
+```
+
+3. Ses lectures publiques, s'il y en a, s'ajoutent dans
+   [SecurityConfig](src/main/java/com/skillquest/gateway/SecurityConfig.java). Tout le reste demande un jeton.
+
+## Différence avec le plan initial
+
+Les en-têtes `X-User-Id`, `X-User-Email` et `X-User-Role` ne sont pas ajoutés. Chaque service vérifie déjà le jeton
+lui-même ; croire un simple en-tête permettrait à quiconque atteint directement un service de se faire passer pour un autre.
+
+## Configuration
+
+| Variable | Défaut | Rôle |
+| :--- | :--- | :--- |
+| `PORT` | `8080` | Port d'écoute |
+| `JWT_SECRET` | valeur de développement | Le même secret que `auth-service` |
+| `EUREKA_URL` | `http://localhost:8761/eureka` | Serveur Eureka |
+| `REDIS_HOST`, `REDIS_PORT` | `localhost`, `6379` | Compteurs de la limite de requêtes |
+| `RATE_LIMIT_PER_SECOND`, `RATE_LIMIT_BURST` | `20`, `100` | Débit continu et pointe autorisée |
+| `CORS_ALLOWED_ORIGINS` | ports 8081, 3000 et 5500 | Sites autorisés en plus de la gateway |
+
+**En production**, n'ouvrir que le port 8080 : les ports directs (8081 à 8088) servent au développement. `auth-service` lit
+l'adresse du client transmise par la gateway (`FORWARD_HEADERS_STRATEGY=native`) ; elle serait falsifiable sur son port direct.
+
+## Lancer et tester
+
+`./start-all.sh` ou `./start-all.sh --docker` à la racine démarre la gateway en dernier. Tests : `mvn test` (ni Eureka ni
+Redis nécessaires).
+
+```bash
+curl http://localhost:8080/api/services     # services en marche
+curl http://localhost:8080/api/jobs         # public : 200
+curl -i http://localhost:8080/api/quizzes   # sans jeton : 401
 ```

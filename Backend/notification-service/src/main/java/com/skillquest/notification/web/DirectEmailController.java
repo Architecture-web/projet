@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Appel synchrone depuis auth-service : e-mails sensibles (activation, mot de passe). */
+/** Réservé aux autres microservices (en-tête X-Internal-Key, voir SecurityConfig) : e-mails sensibles. */
 @RestController
 @RequestMapping("/api/notifications")
 public class DirectEmailController {

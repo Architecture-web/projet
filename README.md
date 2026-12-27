@@ -55,7 +55,7 @@ RabbitMQ. Les adresses sont les mêmes dans les deux modes. Pour changer un rég
 
 | Adresse | Rôle |
 | :--- | :--- |
-| http://localhost:8081/index.html | Application web (et auth-service) |
+| http://localhost:8080/index.html | Application web et toutes les API, à travers l'[API Gateway](Backend/api-gateway/README.md) |
 | http://localhost:8025 | E-mails envoyés par la plateforme, dont les codes de vérification |
 | http://localhost:8761 | Eureka |
 | http://localhost:15672 | RabbitMQ (`guest` / `guest`) |
@@ -108,7 +108,7 @@ Conforme aux directives du cours :
 
 ```text
 ├── Backend/
-│   ├── api-gateway/                      # Point d'entrée unique & Reverse-Proxy
+│   ├── api-gateway/                      # Point d'entrée unique (port 8080)
 │   ├── auth-service/                     # Service Commun (JWT / Sécurité)
 │   ├── course-service/                   # Microservice 1 (Cours & Contenu)
 │   ├── code-execution-service/           # Microservice 2 (Sandbox de code)

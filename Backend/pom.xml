@@ -13,6 +13,7 @@
 
   <modules>
     <module>eureka-server</module>
+    <module>api-gateway</module>
     <module>auth-service</module>
     <module>gamification-service</module>
     <module>job-board-service</module>
@@ -22,7 +23,5 @@
   <properties>
     <sonar.projectKey>skillquest-backend</sonar.projectKey>
     <sonar.projectName>SkillQuest Backend (Java)</sonar.projectName>
-    <!-- Copie de Frontend/, analysée dans le projet JavaScript -->
-    <sonar.exclusions>src/main/resources/static/**</sonar.exclusions>
   </properties>
 </project>

@@ -55,6 +55,11 @@ public class AuthClient {
     /** Résumé d'un utilisateur renvoyé par auth-service (seuls les champs utiles sont lus). */
     public record UserSummary(String id, String fullName, String email, Set<String> roles, Boolean isActive) {
 
+        /** Nom à afficher : le nom complet, sinon l'adresse e-mail. */
+        public String displayName() {
+            return fullName == null || fullName.isBlank() ? email : fullName;
+        }
+
         /** Compte actif, avec le rôle étudiant et une adresse e-mail : peut recevoir une notification d'offre. */
         public boolean canReceiveJobNotifications() {
             return Boolean.TRUE.equals(isActive) && roles != null && roles.contains("ROLE_STUDENT")

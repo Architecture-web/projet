@@ -23,13 +23,15 @@ Ce document formalise l'ensemble des contrats d'interfaces (endpoints REST, corp
 
 Toutes les requêtes passent par l'**API Gateway** (`http://localhost:8080`).
 
-### Headers Injectés par la Gateway vers les Microservices Internes
-Une fois le token JWT validé, l'API Gateway injecte automatiquement :
-```http
-X-User-Id: usr_9823f4a1-7c2a-4a61-b952
-X-User-Email: student@example.com
-X-User-Role: ROLE_STUDENT
-```
+### Contrôles faits par la Gateway
+- Jeton absent, faux ou expiré sur une route privée : `401`. Trop de requêtes : `429`. Service arrêté : `503`.
+- L'en-tête `Authorization` est transmis tel quel : chaque service vérifie le jeton et y lit l'utilisateur et ses rôles.
+  Aucun en-tête `X-User-*` n'est ajouté.
+- `POST /api/gamification/profiles` et `/api/notifications/direct-email` sont réservées aux appels entre services : `403`.
+- Les notifications du Job Board sont sous `/api/job-notifications/**` (adresse interne : `/api/notifications/**`, port 8088).
+- `GET /api/services` (public) : noms des services en marche.
+
+Table complète des routes : [Backend/api-gateway/README.md](../Backend/api-gateway/README.md).
 
 ### Format Standard des Réponses d'Erreur
 ```json
@@ -323,11 +325,13 @@ X-User-Role: ROLE_STUDENT
 ### `GET /api/jobs/mine` *(`ROLE_RECRUITER`, `ROLE_ADMIN`)*
 - **Description :** Toutes les offres du recruteur connecté, ouvertes et fermées.
 
-### `PUT /api/jobs/{jobId}` *(`ROLE_ADMIN`)*
+### `PUT /api/jobs/{jobId}` *(`ROLE_ADMIN`, ou `ROLE_RECRUITER` propriétaire de l'offre)*
+Modifiée par un recruteur, l'offre repasse en attente (`PENDING`) et n'est plus visible jusqu'à la décision de l'administrateur.
+
 - **Description :** Modifie une offre (même corps que `POST /api/jobs`). L'état ouvert/fermé et les candidatures reçues sont conservés.
 - **Erreurs :** `400`, `403` (offre d'un autre recruteur), `404`.
 
-### `PATCH /api/jobs/{jobId}/close` et `PATCH /api/jobs/{jobId}/reopen` *(`ROLE_ADMIN`)*
+### `PATCH /api/jobs/{jobId}/close` et `PATCH /api/jobs/{jobId}/reopen` *(`ROLE_ADMIN`, ou `ROLE_RECRUITER` propriétaire de l'offre)*
 - **Description :** Ferme une offre (elle disparaît de la recherche et n'accepte plus de candidatures) ou la rouvre. Réponse `200 OK` : l'offre. Erreurs : `403`, `404`.
 
 ### `GET /api/jobs/{jobId}/applications` *(`ROLE_ADMIN`, ou `ROLE_RECRUITER` propriétaire de l'offre)*
@@ -503,7 +507,10 @@ X-User-Role: ROLE_STUDENT
     "candidateId": "4663857e-a1cf-4a1e-9211-09b1b10c8371",
     "matchingScore": 92,
     "verifiedCandidateXP": 2000,
-    "appliedAt": "2026-12-06T14:50:52Z"
+    "appliedAt": "2026-12-06T14:50:52Z",
+    "recruiterEmail": "rh@techscale.tn",
+    "recruiterName": "Rania RH",
+    "candidateName": "Sarra Benali"
   }
   ```
 
@@ -572,4 +579,10 @@ X-User-Role: ROLE_STUDENT
 - **Émetteur :** `job-board-service` (un événement quand un recruteur clique sur « Inviter à postuler » dans son vivier de talents ; un étudiant n'est invité qu'une fois par offre)
 - **Consommateur :** `notification-service` (queue `notification.talent_invited.queue`) : envoie l'e-mail « {entreprise} vous invite à postuler » et enregistre une notification `TALENT_INVITATION` dans l'historique de l'étudiant
 - **Payload JSON :** mêmes champs que `JobMatchFoundEvent` (offre, entreprise, lieu, contrat, compétences, XP minimum, étudiant, score, date limite) avec `"eventType": "JOB_TALENT_INVITED"` et `invitedAt` à la place de `publishedAt`.
+
+### Événement 7 : `JobOfferReviewedEvent`
+- **Routing Key :** `job.offer.reviewed`
+- **Émetteur :** `job-board-service` (l'administrateur accepte ou refuse une offre)
+- **Consommateur :** `job-notification-service` (queue `notification.offer_reviewed.queue`) : e-mail au recruteur et notification `OFFER_REVIEWED` dans son historique
+- **Payload JSON :** `{ "eventId", "eventType": "JOB_OFFER_REVIEWED", "jobId", "jobTitle", "companyName", "recruiterId", "recruiterEmail", "recruiterName", "decision": "APPROVED" | "REJECTED", "reason", "reviewedAt" }`
 

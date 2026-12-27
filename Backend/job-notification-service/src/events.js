@@ -109,3 +109,63 @@ export function parseStatusChangedEvent(raw) {
       : null
   };
 }
+
+function optionalText(value) {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+/** Destinataire recruteur ; l'adresse vaut null si job-board-service n'a pas pu la lire (l'événement est ignoré). */
+function parseRecruiter(raw) {
+  const email = optionalText(raw.recruiterEmail);
+  const validEmail = email !== null && isEmail(email) ? email : null;
+  return { id: requireText(raw, 'recruiterId'), email: validEmail, name: optionalText(raw.recruiterName) ?? validEmail };
+}
+
+function requireType(raw, expectedType) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new InvalidEventError('le message n\'est pas un objet JSON');
+  }
+  if (raw.eventType !== expectedType) {
+    throw new InvalidEventError(`type d'événement inattendu : ${raw.eventType}`);
+  }
+}
+
+/**
+ * Vérifie et normalise un JobApplicationSubmittedEvent : un étudiant a postulé à l'offre d'un recruteur.
+ * @throws {InvalidEventError} si l'événement est inexploitable (il sera alors écarté, pas rejoué)
+ */
+export function parseApplicationSubmittedEvent(raw) {
+  requireType(raw, 'JOB_APPLICATION_SUBMITTED');
+  return {
+    eventId: requireText(raw, 'eventId'),
+    applicationId: requireText(raw, 'applicationId'),
+    jobId: requireText(raw, 'jobId'),
+    jobTitle: requireText(raw, 'jobTitle'),
+    companyName: requireText(raw, 'companyName'),
+    recruiter: parseRecruiter(raw),
+    candidateName: optionalText(raw.candidateName) ?? 'Un étudiant',
+    matchingScore: Number.isFinite(raw.matchingScore) ? Math.round(raw.matchingScore) : 0,
+    candidateXP: Number.isFinite(raw.verifiedCandidateXP) ? raw.verifiedCandidateXP : 0
+  };
+}
+
+/**
+ * Vérifie et normalise un JobOfferReviewedEvent : l'administrateur a accepté ou refusé l'offre d'un recruteur.
+ * @throws {InvalidEventError} si l'événement est inexploitable (il sera alors écarté, pas rejoué)
+ */
+export function parseOfferReviewedEvent(raw) {
+  requireType(raw, 'JOB_OFFER_REVIEWED');
+  const decision = requireText(raw, 'decision');
+  if (decision !== 'APPROVED' && decision !== 'REJECTED') {
+    throw new InvalidEventError(`décision inattendue : ${decision}`);
+  }
+  return {
+    eventId: requireText(raw, 'eventId'),
+    jobId: requireText(raw, 'jobId'),
+    jobTitle: requireText(raw, 'jobTitle'),
+    companyName: requireText(raw, 'companyName'),
+    recruiter: parseRecruiter(raw),
+    approved: decision === 'APPROVED',
+    reason: optionalText(raw.reason)
+  };
+}

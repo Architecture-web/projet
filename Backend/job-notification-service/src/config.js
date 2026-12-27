@@ -31,7 +31,9 @@ export function loadConfig(env = process.env) {
     },
     smtp: smtpConfig(env),
     // Page où l'étudiant retrouve les offres (lien du bouton de l'e-mail)
-    frontendUrl: env.FRONTEND_URL ?? 'http://localhost:8081/jobs-student.html#offres-emploi',
+    frontendUrl: env.FRONTEND_URL ?? 'http://localhost:8080/jobs-student.html#offres-emploi',
+    // Page où le recruteur retrouve ses offres et ses candidats
+    recruiterUrl: env.RECRUITER_URL ?? 'http://localhost:8080/jobs-recruiter.html',
     messaging: {
       exchange: 'skillquest.events',
       // Consommé : une notification par étudiant éligible à une nouvelle offre (émis par job-board-service)
@@ -43,6 +45,12 @@ export function loadConfig(env = process.env) {
       // Consommé : un e-mail à l'étudiant quand un recruteur l'invite à postuler depuis son vivier de talents
       invitationQueue: 'notification.talent_invited.queue',
       invitationRoutingKey: 'job.talent.invited',
+      // Consommé : un e-mail au recruteur quand un étudiant postule à son offre
+      submittedQueue: 'notification.application_submitted.queue',
+      submittedRoutingKey: 'job.application.submitted',
+      // Consommé : un e-mail au recruteur quand l'administrateur accepte ou refuse son offre
+      reviewedQueue: 'notification.offer_reviewed.queue',
+      reviewedRoutingKey: 'job.offer.reviewed',
       // Publié : confirmation qu'une alerte a bien été remise
       dispatchedRoutingKey: 'notification.alert.dispatched'
     }

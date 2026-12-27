@@ -89,7 +89,8 @@ identifiants. Le retour OAuth a été simulé et les e-mails ont été vérifié
 
 | Service | Port |
 | :--- | :--- |
-| Application web et auth-service | 8081 |
+| **API Gateway : application web et toutes les API** | **8080** |
+| auth-service | 8081 |
 | gamification-service | 8084 |
 | job-board-service | 8085 |
 | notification-service (Spring Boot) | 8087 |
@@ -100,21 +101,30 @@ identifiants. Le retour OAuth a été simulé et les e-mails ont été vérifié
 
 ## 5. Ce qui reste à faire
 
-**Pas encore développé** (dossiers contenant seulement un README) : `api-gateway`, `course-service`,
+**Pas encore développé** (dossiers contenant seulement un README) : `course-service`,
 `code-execution-service`, `community-service`. Un petit serveur de démonstration remplace `course-service` (port 8082).
 
 **Limites connues, non corrigées :**
 
-1. `auth-service` et `notification-service` ne s'enregistrent pas dans Eureka.
-2. `POST /api/notifications/direct-email` est public : n'importe qui peut envoyer un e-mail au nom de la plateforme.
-3. Le classement public de `gamification-service` donne les identifiants des joueurs.
-4. Le secret JWT, la clé interne et les mots de passe de développement sont dans le dépôt : à remplacer avant toute mise en
+1. Le classement public de `gamification-service` donne les identifiants des joueurs.
+2. Le secret JWT, la clé interne et les mots de passe de développement sont dans le dépôt : à remplacer avant toute mise en
    ligne (`JWT_SECRET`, `INTERNAL_API_KEY`).
-5. Aucune page n'affiche encore les notifications, alors que l'historique et le WebSocket fonctionnent.
-6. La liste des jetons révoqués est en mémoire : si un service redémarre, un jeton révoqué juste avant y redevient valable
+3. La liste des jetons révoqués est en mémoire : si un service redémarre, un jeton révoqué juste avant y redevient valable
    jusqu'à son expiration (15 minutes au plus).
-7. Personne n'émet encore `UserReportedAbuseEvent` : `community-service` n'est pas développé. La réception a été testée avec
+4. Aucun certificat ne peut être délivré en usage réel : seul `course-service`, pas encore développé, peut annoncer la
+   fin d'un cours (`course.completed`).
+5. La connexion Google / GitHub et l'envoi par un vrai serveur SMTP n'ont pas été testés : ils demandent des
+   identifiants personnels.
+6. Personne n'émet encore `UserReportedAbuseEvent` : `community-service` n'est pas développé. La réception a été testée avec
    des messages publiés à la main.
-8. Les pages existent en double (`Frontend/` et `auth-service/.../static/`) et doivent être copiées à la main.
-9. Les 24 problèmes signalés par SonarQube sont traités. Deux alertes sont justifiées dans le code au lieu d'être
+7. Les 24 problèmes signalés par SonarQube sont traités. Deux alertes sont justifiées dans le code au lieu d'être
    corrigées : CSRF désactivé dans auth-service (API sans cookie de session) et SMTP sans TLS vers le serveur local.
+
+**Corrigé le 27 décembre 2026 :** les 5 microservices sont inscrits dans Eureka ; `direct-email` exige la clé interne
+(`X-Internal-Key`) ; une cloche affiche les notifications sur toutes les pages ; le recruteur reçoit un e-mail pour chaque
+candidature et pour chaque décision de l'administrateur ; il peut modifier, fermer et rouvrir ses offres (une offre modifiée
+repasse en validation) ; les pages web n'existent plus que dans `Frontend/`.
+
+**Ajouté le 27 décembre 2026 :** l'[API Gateway](../Backend/api-gateway/README.md), point d'entrée unique sur le port 8080. Les
+pages web n'appellent plus qu'elle. Pour Google et GitHub, l'adresse de retour à déclarer devient
+`http://localhost:8080/api/auth/oauth/<google ou github>/callback`.

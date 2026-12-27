@@ -16,6 +16,7 @@ import uuid
 
 AUTH, GAMIF, JOBS = 'http://localhost:8081', 'http://localhost:8084', 'http://localhost:8085'
 NOTIF, JOB_NOTIF, MAIL = 'http://localhost:8087', 'http://localhost:8088', 'http://localhost:8025'
+GATEWAY = 'http://localhost:8080'
 RABBIT = 'http://localhost:15672/api'
 RABBIT_AUTH = {'Authorization': 'Basic ' + base64.b64encode(b'guest:guest').decode()}
 INTERNAL = {'X-Internal-Key': 'skillquest-dev-internal-key'}
@@ -156,6 +157,25 @@ def test_logout(session):
           [call('GET', url, token=token)[0] for url in urls])
 
 
+def test_gateway(token):
+    print('\n-- API Gateway')
+    _, running = call('GET', GATEWAY + '/api/services')
+    expected = {'auth-service', 'gamification-service', 'job-board-service', 'notification-service', 'job-notification-service'}
+    check('Eureka connaît les 5 services', expected <= set(running), running)
+    check("page d'accueil servie par la gateway", call('GET', GATEWAY + '/index.html')[0] == 200)
+    paths = ['/api/quizzes', '/api/jobs/applications/mine', '/api/notifications', '/api/job-notifications']
+    got = [call('GET', GATEWAY + path, token=token)[0] for path in paths]
+    check('les 4 services répondent à travers la gateway', got == [200] * 4, got)
+    got = [call('GET', GATEWAY + path)[0] for path in paths]
+    check('sans jeton : refusé (401)', got == [401] * 4, got)
+    got = [call('POST', GATEWAY + path, {}, token, INTERNAL)[0]
+           for path in ('/api/notifications/direct-email', '/api/gamification/profiles')]
+    check('routes internes fermées (403), même avec la clé interne', got == [403] * 2, got)
+    user_id = json.loads(base64.urlsafe_b64decode(token.split('.')[1] + '=='))['sub']
+    status, _ = call('GET', f'{GATEWAY}/api/auth/users/{user_id}/summary', headers=INTERNAL)
+    check("la clé interne d'un client externe est ignorée", status == 401, status)
+
+
 def test_abuse(address, user_id):
     def report(reporter):
         publish('community.user.reported', {'eventId': uuid.uuid4().hex, 'eventType': 'USER_REPORTED_ABUSE',
@@ -191,6 +211,7 @@ def test_broker_outage():
 
 if __name__ == '__main__':
     account, account_id, tokens = test_sync_and_registration()
+    test_gateway(tokens['accessToken'])
     test_logout(tokens)
     test_abuse(account, account_id)
     if '--pannes' in sys.argv:

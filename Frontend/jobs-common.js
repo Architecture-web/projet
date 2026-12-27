@@ -12,8 +12,8 @@ if (window.tailwind) {
 }
 
 const JobsCommon = (() => {
-  const JOB_API = 'http://localhost:8085';
-  const AUTH_API = 'http://localhost:8081';
+  const JOB_API = 'http://localhost:8080';
+  const AUTH_API = 'http://localhost:8080';
   const CONTRACTS = { CDI: 'CDI', CDD: 'CDD', INTERNSHIP: 'Stage', PFE: 'PFE', APPRENTICESHIP: 'Alternance', FREELANCE: 'Freelance' };
   const WORK_MODES = { ON_SITE: 'Sur place', HYBRID: 'Hybride', REMOTE: 'Télétravail' };
   const $ = id => document.getElementById(id);
@@ -103,6 +103,16 @@ const JobsCommon = (() => {
     return refreshing;
   }
 
+  /** fetch avec le jeton courant, rejoué une fois après renouvellement si le service répond 401. */
+  async function authFetch(url, options = {}) {
+    const used = localStorage.getItem('skillquest_token');
+    const send = token => fetch(url, { ...options, headers: { ...options.headers, 'Authorization': 'Bearer ' + token } });
+    const res = await send(used);
+    if (res.status !== 401) return res;
+    try { await refreshSession(used); } catch (e) { return res; }
+    return send(localStorage.getItem('skillquest_token'));
+  }
+
   function createClient({ toastId, forbiddenMessage }) {
     function toast(message, ok) {
       let box = $(toastId);
@@ -138,7 +148,7 @@ const JobsCommon = (() => {
         res = await fetch(JOB_API + path, { method: options.method || 'GET', headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
       } catch (e) {
         console.warn('Job Board injoignable :', e);
-        throw new Error('Le module Job Board (port 8085) ne répond pas. Vérifiez qu\'il est démarré.');
+        throw new Error('Le module Job Board ne répond pas. Vérifiez qu\'il est démarré.');
       }
       const text = await res.text();
       let data = null;
@@ -156,5 +166,5 @@ const JobsCommon = (() => {
     return { toast, jobApi };
   }
 
-  return { AUTH_API, CONTRACTS, WORK_MODES, $, esc, fmtDate, requireRole, showUser, logout, createClient };
+  return { authFetch, AUTH_API, CONTRACTS, WORK_MODES, $, esc, fmtDate, requireRole, showUser, logout, createClient };
 })();

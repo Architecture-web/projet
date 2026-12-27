@@ -93,6 +93,7 @@ public class JobService {
         job.approve();
         JobPosting saved = jobs.save(job);
         notifications.notifyNewJobAsync(saved);
+        notifications.notifyOfferReviewedAsync(saved);
         return JobResponse.from(saved);
     }
 
@@ -103,7 +104,9 @@ public class JobService {
             throw new ConflictException("Seule une offre en attente peut être refusée");
         }
         job.reject(hasText(reason) ? reason.trim() : null);
-        return JobResponse.from(jobs.save(job));
+        JobPosting saved = jobs.save(job);
+        notifications.notifyOfferReviewedAsync(saved);
+        return JobResponse.from(saved);
     }
 
     /** Toutes les offres de la plateforme pour l'administrateur, éventuellement filtrées par décision. */
@@ -213,7 +216,11 @@ public class JobService {
                 .toList();
     }
 
-    /** Modifie une offre (recruteur propriétaire ou admin). Les candidatures déjà reçues sont conservées. */
+    /**
+     * Modifie une offre (recruteur propriétaire ou admin). Les candidatures déjà reçues sont conservées.
+     * Modifiée par un recruteur, l'offre attend de nouveau la décision de l'administrateur : sinon il suffirait de
+     * faire accepter une offre puis d'en changer le contenu.
+     */
     public JobResponse update(String jobId, String requesterId, boolean admin, CreateJobRequest request) {
         JobPosting job = getEntity(jobId);
         assertCanManage(job, requesterId, admin);
@@ -222,6 +229,9 @@ public class JobService {
                 request.location().trim(), contractType, cleanSkills(request.requiredSkills()), request.minimumXP(),
                 request.applicationDeadline(), request.workMode());
         applyChosenPosition(job, request);
+        if (!admin) {
+            job.submitForReview();
+        }
         return JobResponse.from(jobs.save(job));
     }
 

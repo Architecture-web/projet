@@ -3,11 +3,14 @@ import amqp from 'amqplib';
 import { InvalidEventError } from './events.js';
 
 /**
- * Connexion à RabbitMQ : consomme les JobMatchFoundEvent (queue notification.job_match.queue liée à la clé
- * job.match.found sur l'exchange skillquest.events) et sait publier NotificationDispatchedEvent.
+ * Connexion à RabbitMQ : consomme les événements du job board (une queue par type, liée à l'exchange
+ * skillquest.events ; voir messaging dans config.js) et sait publier NotificationDispatchedEvent.
  * Si RabbitMQ est arrêté ou se coupe, la connexion est retentée toutes les 5 secondes.
  */
-export function startConsumer({ config, handler, statusHandler, invitationHandler, tokenRevokedHandler, logger = console, retryDelayMs = 5000 }) {
+export function startConsumer({
+  config, handler, statusHandler, invitationHandler, submittedHandler, reviewedHandler, tokenRevokedHandler,
+  logger = console, retryDelayMs = 5000
+}) {
   const { messaging } = config;
   let connection = null;
   let channel = null;
@@ -28,24 +31,21 @@ export function startConsumer({ config, handler, statusHandler, invitationHandle
 
       channel = await connection.createChannel();
       await channel.assertExchange(messaging.exchange, 'topic', { durable: true });
-      await channel.assertQueue(messaging.jobMatchQueue, { durable: true });
-      await channel.bindQueue(messaging.jobMatchQueue, messaging.exchange, messaging.jobMatchRoutingKey);
       await channel.prefetch(5);
-      await channel.consume(messaging.jobMatchQueue, msg => onMessage(channel, msg, handler));
-      logger.info(`[rabbitmq] à l'écoute de ${messaging.jobMatchQueue} (${messaging.jobMatchRoutingKey})`);
-
-      if (statusHandler) {
-        await channel.assertQueue(messaging.statusQueue, { durable: true });
-        await channel.bindQueue(messaging.statusQueue, messaging.exchange, messaging.statusRoutingKey);
-        await channel.consume(messaging.statusQueue, msg => onMessage(channel, msg, statusHandler));
-        logger.info(`[rabbitmq] à l'écoute de ${messaging.statusQueue} (${messaging.statusRoutingKey})`);
-      }
-
-      if (invitationHandler) {
-        await channel.assertQueue(messaging.invitationQueue, { durable: true });
-        await channel.bindQueue(messaging.invitationQueue, messaging.exchange, messaging.invitationRoutingKey);
-        await channel.consume(messaging.invitationQueue, msg => onMessage(channel, msg, invitationHandler));
-        logger.info(`[rabbitmq] à l'écoute de ${messaging.invitationQueue} (${messaging.invitationRoutingKey})`);
+      const subscriptions = [
+        [messaging.jobMatchQueue, messaging.jobMatchRoutingKey, handler],
+        [messaging.statusQueue, messaging.statusRoutingKey, statusHandler],
+        [messaging.invitationQueue, messaging.invitationRoutingKey, invitationHandler],
+        [messaging.submittedQueue, messaging.submittedRoutingKey, submittedHandler],
+        [messaging.reviewedQueue, messaging.reviewedRoutingKey, reviewedHandler]
+      ];
+      for (const [queue, routingKey, handle] of subscriptions) {
+        if (handle) {
+          await channel.assertQueue(queue, { durable: true });
+          await channel.bindQueue(queue, messaging.exchange, routingKey);
+          await channel.consume(queue, msg => onMessage(channel, msg, handle));
+          logger.info(`[rabbitmq] à l'écoute de ${queue} (${routingKey})`);
+        }
       }
 
       if (tokenRevokedHandler) {

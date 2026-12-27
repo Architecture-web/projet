@@ -313,7 +313,7 @@
     const { AUTH_API, CONTRACTS, WORK_MODES, $, esc, fmtDate } = JobsCommon;
     const { toast, jobApi } = JobsCommon.createClient({
       toastId: 'jbToast',
-      forbiddenMessage: 'Action réservée à l\'administrateur. Reconnectez-vous si votre rôle vient de changer.'
+      forbiddenMessage: 'Action non autorisée. Reconnectez-vous si votre rôle vient de changer.'
     });
     const STATUSES = { UNDER_REVIEW: 'En cours d\'examen', INTERVIEW: 'Entretien', ACCEPTED: 'Accepté', REJECTED: 'Refusé' };
     const names = {};            // id candidat -> nom complet
@@ -367,10 +367,12 @@
 
     function actions(job) {
       if (!isAdmin) {
-        // Le recruteur voit les candidats de ses offres acceptées et choisit qui convoquer à un entretien
-        if (job.moderationStatus !== 'APPROVED') return '';
+        // Le recruteur modifie, ferme ou rouvre ses offres, et choisit parmi les candidats qui convoquer à un entretien
+        const edit = button('edit', 'Modifier', neutral);
+        if (job.moderationStatus !== 'APPROVED') return edit;
         const n = appsByJob[job.id] ? appsByJob[job.id].filter(a => a.status !== 'WITHDRAWN').length : '…';
-        return button('apps', 'Candidats (' + n + ')', accept);
+        return edit + button('apps', 'Candidats (' + n + ')', accept) +
+          (job.open ? button('close', 'Fermer', danger) : button('reopen', 'Rouvrir', neutral));
       }
       if (job.moderationStatus === 'PENDING') return button('approve', 'Accepter', accept) + button('reject', 'Refuser', danger);
       if (job.moderationStatus === 'REJECTED') return button('approve', 'Accepter finalement', neutral);
@@ -648,7 +650,11 @@
       };
       if (action === 'apps') toggleApps(jobId);
       if (action === 'map') { openMaps.has(jobId) ? hideMap(jobId) : showMap(jobId); return; }
-      if (action === 'edit') { const job = currentJobs.find(j => j.id === jobId); if (job) startEdit(job); }
+      if (action === 'edit') {
+        const job = currentJobs.find(j => j.id === jobId);
+        const hidden = 'Une fois modifiée, cette offre sera retirée jusqu\'à la nouvelle validation de l\'administrateur. Continuer ?';
+        if (job && (isAdmin || job.moderationStatus !== 'APPROVED' || confirm(hidden))) startEdit(job);
+      }
       if (action === 'approve') call('/approve', { method: 'PATCH' }, 'Offre acceptée et publiée');
       if (action === 'reject') {
         const reason = prompt('Motif du refus (facultatif, visible par le recruteur) :', '');
@@ -850,7 +856,7 @@
       try {
         if (editingId) {
           await jobApi('/api/jobs/' + encodeURIComponent(editingId), { method: 'PUT', body: payload });
-          toast('Offre modifiée', true);
+          toast(isAdmin ? 'Offre modifiée' : 'Offre modifiée : en attente de validation par l\'administrateur', true);
         } else {
           await jobApi('/api/jobs', { method: 'POST', body: payload });
           toast(isAdmin ? 'Offre publiée' : 'Offre envoyée : en attente de validation par l\'administrateur', true);
@@ -883,5 +889,6 @@
   <script src="calendar.js"></script>
   <script src="job-map.js"></script>
   <script src="modules-bar.js"></script>
+  <script src="notifications.js"></script>
 </body>
 </html>

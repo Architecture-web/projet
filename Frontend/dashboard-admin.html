@@ -218,8 +218,8 @@
 
   <script>
     // URLs des services (modifiables en dev via localStorage)
-    const GAMIFICATION_API = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8084';
-    const AUTH_API = localStorage.getItem('skillquest_auth_api') || 'http://localhost:8081';
+    const GAMIFICATION_API = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8080';
+    const AUTH_API = localStorage.getItem('skillquest_auth_api') || 'http://localhost:8080';
     const token = localStorage.getItem('skillquest_token');
     let me = null;
     try { me = JSON.parse(localStorage.getItem('skillquest_user')); } catch (e) { /* session invalide */ }
@@ -381,7 +381,7 @@
       notifications: ['Notifications (commun)', 'Équipe']
     };
     // ================================================================ JOB BOARD (service job-board, port 8085)
-    const JOB_API = localStorage.getItem('skillquest_job_api') || 'http://localhost:8085';
+    const JOB_API = localStorage.getItem('skillquest_job_api') || 'http://localhost:8080';
     let currentJobTab = 'valid';
     function showJobTab(name) {
       currentJobTab = name;
@@ -774,5 +774,6 @@
     if (isAdmin) { loadQuizzes(); }
     lucide.createIcons();
   </script>
+  <script src="notifications.js"></script>
 </body>
 </html>

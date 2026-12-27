@@ -129,7 +129,7 @@
 
   <script>
     // URL du gamification-service (modifiable en dev : localStorage.setItem('skillquest_gamification_api', 'http://localhost:8094'))
-    const GAMIFICATION_API = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8084';
+    const GAMIFICATION_API = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8080';
     const QUESTION_SECONDS = 30;
     const token = localStorage.getItem('skillquest_token');
     let me = null;
@@ -416,5 +416,6 @@
     loadList();
     lucide.createIcons();
   </script>
+  <script src="notifications.js"></script>
 </body>
 </html>

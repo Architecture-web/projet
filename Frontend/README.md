@@ -1,6 +1,6 @@
 # Frontend SkillQuest – Landing Page & Web Client
 
-Ce dossier contient l'interface Web client de la plateforme **SkillQuest**, intégrée au microservice d'authentification (`auth-service`, port 8081).
+Ce dossier contient l'interface Web client de la plateforme **SkillQuest**, contenue dans `auth-service` et ouverte à travers l'API Gateway : http://localhost:8080/index.html.
 
 ## 🚀 Architecture des Pages & Tableaux de Bord
 - **`index.html` (Landing Page & Portails d'Authentification) :**
@@ -24,8 +24,8 @@ Ce dossier contient l'interface Web client de la plateforme **SkillQuest**, int�
 - **`jobs-student.html`**, **`jobs-recruiter.html`** : Job Board complet (carte, compétences manquantes, vivier de talents, agenda).
 - **`session.js`** : session commune à toutes les pages (renouvellement du jeton, déconnexion).
 
-> Ces fichiers sont copiés dans `Backend/auth-service/src/main/resources/static/`. Après une modification :
-> `cp Frontend/*.{html,js,css} Backend/auth-service/src/main/resources/static/`
+> Ces fichiers n'existent qu'ici : ils sont ajoutés à `auth-service` pendant sa compilation. Après une modification :
+> `./stop-all.sh` puis `./start-all.sh --build` (ou `./start-all.sh --docker`).
 
 ## 💻 Comment Lancer la Landing Page
 Vous pouvez ouvrir directement le fichier `index.html` dans votre navigateur ou démarrer un serveur web local léger :

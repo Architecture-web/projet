@@ -13,7 +13,7 @@
   var MODULES = [
     { id: 'auth', name: 'Auth & Identity', short: 'Auth', owner: 'Sabri Boualegui', port: 8081, db: 'PostgreSQL',
       desc: 'Authentification centralisée, hachage BCrypt, émission des JWT et rôles (RBAC).',
-      links: [['Page web de la plateforme', 'http://localhost:8081/index.html']] },
+      links: [['Page web de la plateforme', 'http://localhost:8080/index.html']] },
     { id: 'course', name: 'Course Content', short: 'Cours', owner: 'Yassine', port: 8082, db: 'MongoDB',
       desc: 'Catalogue de formation, chapitres, suivi d’avancement, avec recherche et avis.', links: [] },
     { id: 'events', name: 'Événements et webinaires', short: 'Événements', owner: 'Rayen', port: null, db: null,
@@ -223,19 +223,17 @@
   });
 
   // ---- Statuts en ligne / hors ligne ----
-  function ping(port) {
-    var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, 2500);
-    return fetch('http://localhost:' + port + '/', { mode: 'no-cors', signal: ctrl.signal, cache: 'no-store' })
-      .then(function () { return 'up'; }, function () { return 'down'; })
-      .then(function (r) { clearTimeout(timer); return r; });
-  }
+  // La gateway donne les services inscrits dans Eureka
+  var SERVICES = { auth: 'auth-service', course: 'course-service', gamif: 'gamification-service', jobs: 'job-board-service',
+    community: 'community-service', notif: 'notification-service' };
 
   function refreshStatuses() {
-    return Promise.all(MODULES.map(function (m) {
-      if (!m.port) { delete status[m.id]; return Promise.resolve(); }
-      return ping(m.port).then(function (s) { status[m.id] = s; });
-    })).then(function () { apply(); });
+    return fetch('http://localhost:8080/api/services', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : []; }, function () { return []; })
+      .then(function (running) {
+        Object.keys(SERVICES).forEach(function (id) { status[id] = running.indexOf(SERVICES[id]) === -1 ? 'down' : 'up'; });
+        apply();
+      });
   }
 
   // ---- Démarrage : ces pages servent uniquement le Job Board ----

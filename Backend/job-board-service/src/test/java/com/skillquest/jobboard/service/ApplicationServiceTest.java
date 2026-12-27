@@ -70,6 +70,9 @@ class ApplicationServiceTest {
         when(profiles.fetchLive("cand-1")).thenReturn(new CandidateMatchingProfile("cand-1", 2000,
                 List.of("Expert Spring Boot"), List.of("Expert Spring Boot", "Java Avancé")));
         givenSavedApplicationGetsId();
+        when(auth.getUser("cand-1")).thenReturn(Optional.empty());
+        when(auth.getUser("recruiter-1")).thenReturn(Optional.of(new com.skillquest.jobboard.client.AuthClient.UserSummary(
+                "recruiter-1", "Rania RH", "rh@techscale.tn", java.util.Set.of("ROLE_RECRUITER"), true)));
 
         ApplyResponse response = service.apply("job-1", "cand-1");
 
@@ -82,6 +85,9 @@ class ApplicationServiceTest {
         ArgumentCaptor<JobApplicationSubmittedEvent> event = ArgumentCaptor.forClass(JobApplicationSubmittedEvent.class);
         verify(publisher).publishApplicationSubmitted(event.capture());
         assertThat(event.getValue().recruiterId()).isEqualTo("recruiter-1");
+        assertThat(event.getValue().recruiterEmail()).isEqualTo("rh@techscale.tn");
+        // auth-service ne connaît pas le candidat : la candidature passe quand même, sans nom
+        assertThat(event.getValue().candidateName()).isNull();
         assertThat(event.getValue().candidateId()).isEqualTo("cand-1");
         assertThat(event.getValue().matchingScore()).isEqualTo(100);
         assertThat(event.getValue().eventType()).isEqualTo("JOB_APPLICATION_SUBMITTED");

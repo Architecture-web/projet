@@ -141,14 +141,14 @@ public class JobController {
         return applicationService.withdraw(applicationId, subject(authentication));
     }
 
-    @Operation(summary = "Modifier une offre (admin)")
+    @Operation(summary = "Modifier une offre (recruteur propriétaire : elle repasse en validation ; ou admin)")
     @PutMapping("/{id}")
     public JobResponse update(@PathVariable String id, @Valid @RequestBody CreateJobRequest request,
                               Authentication authentication) {
         return jobService.update(id, subject(authentication), isAdmin(authentication), request);
     }
 
-    @Operation(summary = "Rouvrir une offre fermée (admin)")
+    @Operation(summary = "Rouvrir une offre fermée (recruteur propriétaire ou admin)")
     @PatchMapping("/{id}/reopen")
     public JobResponse reopen(@PathVariable String id, Authentication authentication) {
         return jobService.reopen(id, subject(authentication), isAdmin(authentication));
@@ -177,7 +177,7 @@ public class JobController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @Operation(summary = "Fermer une offre (admin)")
+    @Operation(summary = "Fermer une offre (recruteur propriétaire ou admin)")
     @PatchMapping("/{id}/close")
     public JobResponse close(@PathVariable String id, Authentication authentication) {
         return jobService.close(id, subject(authentication), isAdmin(authentication));

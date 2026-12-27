@@ -31,6 +31,8 @@ notification:
   # Même secret que auth-service et gamification-service (HS512)
   security:
     jwt-secret: ${JWT_SECRET:skillquest_super_secret_jwt_key_2026_at_least_256_bits_long_and_robust_security}
+    # Clé partagée entre microservices (en-tête X-Internal-Key) : à changer en production
+    internal-api-key: ${INTERNAL_API_KEY:skillquest-dev-internal-key}
   auth-service:
     base-url: ${AUTH_SERVICE_URL:http://localhost:8081}
   messaging:
@@ -43,6 +45,18 @@ notification:
     user-registered-routing-key: auth.user.registered
     dead-letter-queue: notification.dead-letter.queue
     dispatched-routing-key: notification.alert.dispatched
+
+# Découverte de services : inscription sous le nom NOTIFICATION-SERVICE (EUREKA_ENABLED=false pour couper)
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
 
 management:
   endpoints:

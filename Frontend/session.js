@@ -4,7 +4,7 @@
  * toutes les sessions (détection de vol). Un seul renouvellement à la fois, même entre onglets.
  */
 const Session = (() => {
-  const AUTH = localStorage.getItem('skillquest_auth_api') || 'http://localhost:8081';
+  const AUTH = localStorage.getItem('skillquest_auth_api') || 'http://localhost:8080';
   const KEYS = ['skillquest_token', 'skillquest_refresh', 'skillquest_user'];
   const token = () => localStorage.getItem('skillquest_token');
   const clear = () => KEYS.forEach(k => localStorage.removeItem(k));

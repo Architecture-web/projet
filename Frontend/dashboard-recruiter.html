@@ -95,7 +95,7 @@
           <div>
             <h2 class="sq-title">Mes offres</h2>
             <p class="sq-subtitle">Une offre est publiée après validation.
-              <a href="jobs-recruiter.html" class="text-indigo-600 font-semibold hover:underline">Vivier de talents</a></p>
+              <a href="jobs-recruiter.html" class="text-indigo-600 font-semibold hover:underline">Modifier, fermer, vivier de talents</a></p>
           </div>
           <button onclick="loadMyJobs()" class="btn">Actualiser</button>
         </div>
@@ -219,9 +219,9 @@
     }
 
     // ---------------------------------------------------------------- offres (job-board, port 8085)
-    const JOB_API = localStorage.getItem('skillquest_job_api') || 'http://localhost:8085';
-    const GAMIF_API = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8084';
-    const AUTH_API = localStorage.getItem('skillquest_auth_api') || 'http://localhost:8081';
+    const JOB_API = localStorage.getItem('skillquest_job_api') || 'http://localhost:8080';
+    const GAMIF_API = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8080';
+    const AUTH_API = localStorage.getItem('skillquest_auth_api') || 'http://localhost:8080';
     const STATUS_LABELS = { UNDER_REVIEW: 'En revue', INTERVIEW: 'Entretien', ACCEPTED: 'Accepté', REJECTED: 'Refusé', WITHDRAWN: 'Retiré' };
     const STATUS_BADGE = { UNDER_REVIEW: 'sq-badge-info', INTERVIEW: 'sq-badge-warn', ACCEPTED: 'sq-badge-ok', REJECTED: 'sq-badge-danger', WITHDRAWN: 'sq-badge-neutral' };
     const MODERATION_LABELS = { PENDING: 'En attente de validation', APPROVED: 'Publiée', REJECTED: 'Refusée' };
@@ -441,5 +441,6 @@
     initRecruiterMap();
     loadMyJobs();
   </script>
+  <script src="notifications.js"></script>
 </body>
 </html>

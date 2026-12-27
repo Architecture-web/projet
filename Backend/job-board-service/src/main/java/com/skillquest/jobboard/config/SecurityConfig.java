@@ -80,6 +80,10 @@ public class SecurityConfig {
                         .hasAnyAuthority("ROLE_RECRUITER", "ROLE_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/jobs/*/talents/*/invite")
                         .hasAnyAuthority("ROLE_RECRUITER", "ROLE_ADMIN")
+                        // Modifier, fermer ou rouvrir une offre : l'admin, ou le recruteur propriétaire (vérifié par le service)
+                        .requestMatchers(HttpMethod.PUT, "/api/jobs/*").hasAnyAuthority("ROLE_RECRUITER", "ROLE_ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/jobs/*/close", "/api/jobs/*/reopen")
+                        .hasAnyAuthority("ROLE_RECRUITER", "ROLE_ADMIN")
                         .requestMatchers("/api/jobs/**").hasAuthority("ROLE_ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter())));

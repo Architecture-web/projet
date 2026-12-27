@@ -85,7 +85,7 @@ classDiagram
 | `WS` | `/ws/notifications` | Connexion permanente WebSocket (Upgrade) | `101 Switching Protocols` | `401 Unauthorized` |
 | `GET` | `/api/notifications` | Historique des alertes de l'utilisateur connecté | `200 OK` | `401 Unauthorized` |
 | `PUT` | `/api/notifications/{id}/read` | Marquer une alerte comme lue | `200 OK` | `404 Not Found` |
-| `POST` | `/api/notifications/direct-email` | Envoi synchrone d'un e-mail transactionnel | `202 Accepted` | `400 Bad Request` |
+| `POST` | `/api/notifications/direct-email` | Envoi synchrone d'un e-mail transactionnel, réservé aux microservices (en-tête `X-Internal-Key`) | `202 Accepted` | `400 Bad Request`, `401 Unauthorized` |
 
 ---
 

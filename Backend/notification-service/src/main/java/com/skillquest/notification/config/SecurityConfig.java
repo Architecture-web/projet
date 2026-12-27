@@ -1,7 +1,10 @@
 package com.skillquest.notification.config;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import javax.crypto.spec.SecretKeySpec;
 
@@ -9,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -33,17 +37,29 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                            @Value("${notification.security.internal-api-key}") String internalApiKey)
+            throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                        // appel synchrone depuis auth-service ; le WebSocket valide son jeton à la connexion
-                        .requestMatchers("/api/notifications/direct-email", "/ws/**", "/error").permitAll()
+                        // le WebSocket valide son jeton à la connexion
+                        .requestMatchers("/ws/**", "/error").permitAll()
+                        // réservé aux autres microservices : clé partagée, jamais un jeton d'utilisateur
+                        .requestMatchers("/api/notifications/direct-email").access((authentication, context) ->
+                                new AuthorizationDecision(hasInternalKey(context.getRequest(), internalApiKey)))
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
         return http.build();
+    }
+
+    /** Comparaison en temps constant : la durée de la réponse ne révèle rien sur la clé. */
+    private static boolean hasInternalKey(HttpServletRequest request, String expected) {
+        String provided = request.getHeader("X-Internal-Key");
+        return provided != null && !expected.isBlank() && MessageDigest.isEqual(
+                provided.getBytes(StandardCharsets.UTF_8), expected.getBytes(StandardCharsets.UTF_8));
     }
 
     @Bean

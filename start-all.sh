@@ -11,7 +11,7 @@ summary() {
   cat <<T
 
 SkillQuest est démarré :
-  Application : http://localhost:8081/index.html
+  Application : http://localhost:8080/index.html
   Admin       : ${ADMIN_EMAIL:-admin.demo@esprit.tn} (mot de passe : ADMIN_PASSWORD dans $1)
   E-mails     : http://localhost:8025   (codes de vérification)
   Eureka      : http://localhost:8761
@@ -23,7 +23,7 @@ if [[ "${1:-}" == "--docker" ]]; then
   if compgen -G "logs/pids/*.pid" > /dev/null; then
     echo "Des services tournent déjà sur la machine : lancer d'abord ./stop-all.sh" >&2; exit 1
   fi
-  # Une image à la fois : cinq compilations Maven en parallèle satureraient la mémoire
+  # Une image à la fois : six compilations Maven en parallèle satureraient la mémoire
   for service in $(docker/app-services.sh); do
     echo "Image $service..."
     docker compose --profile app build --quiet "$service"
@@ -69,7 +69,8 @@ java_service eureka-server http://localhost:8761/actuator/health
 # course-service n'est pas encore développé : un petit serveur de démonstration le remplace
 launch fake-course-service http://localhost:8082/api/courses/1 node Backend/gamification-service/demo/fake-course-service.js
 java_service gamification-service http://localhost:8084/actuator/health
-java_service auth-service http://localhost:8081/index.html
+# L'adresse du client est transmise par la gateway (limite de connexions par adresse)
+java_service auth-service http://localhost:8081/index.html FORWARD_HEADERS_STRATEGY=native
 java_service job-board-service http://localhost:8085/actuator/health
 java_service notification-service http://localhost:8087/actuator/health \
   MONGODB_URI="$MONGO/skillquest_notifications?authSource=admin"
@@ -78,5 +79,7 @@ launch job-notification-service http://localhost:8088/health env \
   MONGODB_URI="$MONGO/skillquest_job_notifications?authSource=admin" \
   SMTP_HOST="${SMTP_HOST:-localhost}" SMTP_PORT="${SMTP_PORT:-1025}" \
   node Backend/job-notification-service/src/index.js
+# Point d'entrée unique, démarré en dernier
+java_service api-gateway http://localhost:8080/actuator/health
 
 summary start-all.sh

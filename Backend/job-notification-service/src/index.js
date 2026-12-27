@@ -1,7 +1,10 @@
 import { loadConfig } from './config.js';
 import { startConsumer } from './consumer.js';
 import { startEurekaRegistration } from './eureka.js';
-import { createJobMatchHandler, createStatusChangedHandler, createTalentInvitedHandler, createTokenRevokedHandler } from './handler.js';
+import {
+  createApplicationSubmittedHandler, createJobMatchHandler, createOfferReviewedHandler, createStatusChangedHandler,
+  createTalentInvitedHandler, createTokenRevokedHandler
+} from './handler.js';
 import { createApp } from './http.js';
 import { createMailer, isRealSmtp } from './mailer.js';
 import { createMongoStore } from './store.js';
@@ -13,32 +16,27 @@ const mailer = createMailer(config.smtp);
 
 // Le gestionnaire a besoin du consommateur pour publier la confirmation de remise : on le branche après coup.
 let consumer = null;
-const handler = createJobMatchHandler({
+const dependencies = {
   store,
   mailer,
   frontendUrl: config.frontendUrl,
+  recruiterUrl: config.recruiterUrl,
   // Vrai serveur SMTP : on ne tente pas d'écrire aux adresses de test (example.com...)
   skipTestAddresses: isRealSmtp(config.smtp),
   publishDispatched: event => consumer.publishDispatched(event)
-});
-const statusHandler = createStatusChangedHandler({
-  store,
-  mailer,
-  frontendUrl: config.frontendUrl,
-  skipTestAddresses: isRealSmtp(config.smtp),
-  publishDispatched: event => consumer.publishDispatched(event)
-});
-const invitationHandler = createTalentInvitedHandler({
-  store,
-  mailer,
-  frontendUrl: config.frontendUrl,
-  skipTestAddresses: isRealSmtp(config.smtp),
-  publishDispatched: event => consumer.publishDispatched(event)
-});
+};
 // Jetons révoqués à la déconnexion (auth-service) : identifiant du jeton -> date d'expiration
 const revokedTokens = new Map();
 const tokenRevokedHandler = createTokenRevokedHandler(revokedTokens);
-consumer = startConsumer({ config, handler, statusHandler, invitationHandler, tokenRevokedHandler });
+consumer = startConsumer({
+  config,
+  handler: createJobMatchHandler(dependencies),
+  statusHandler: createStatusChangedHandler(dependencies),
+  invitationHandler: createTalentInvitedHandler(dependencies),
+  submittedHandler: createApplicationSubmittedHandler(dependencies),
+  reviewedHandler: createOfferReviewedHandler(dependencies),
+  tokenRevokedHandler
+});
 
 const app = createApp({
   store,

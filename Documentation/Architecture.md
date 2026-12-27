@@ -92,7 +92,7 @@ flowchart TD
 - **Responsabilités :**
   - Routage dynamique des requêtes vers le bon microservice.
   - Vérification et validation de la signature des tokens JWT.
-  - Injection des headers d'identité (`X-User-Id`, `X-User-Role`) vers les services internes.
+  - Transmission du token aux services, qui le vérifient aussi (aucun header `X-User-*`).
   - Sécurité périmétrique (CORS, Rate Limiting, pare-feu applicatif).
 
 ### 3.2. Service Commun : Auth & Identity Service
@@ -161,4 +161,4 @@ Ce mode permet d'avertir plusieurs services en même temps sans ralentir l'utili
 - **Cycle d'authentification :**
   1. L'utilisateur envoie ses identifiants à l'API Gateway $\rightarrow$ relayé à l'Auth Service.
   2. L'Auth Service génère un `access_token` (durée de vie courte : 15 min) et un `refresh_token` (durée de vie longue : 7 jours).
-  3. Pour chaque requête subséquente, l'API Gateway intercepte le token dans le header `Authorization: Bearer <token>`, valide son authenticité, et enrichit la requête transmise aux microservices avec les en-têtes internes sécurisés `X-User-Id` et `X-User-Role`.
+  3. Pour chaque requête subséquente, l'API Gateway intercepte le token dans le header `Authorization: Bearer <token>`, valide son authenticité, puis transmet la requête avec ce token : chaque microservice le vérifie à son tour et y lit l'utilisateur et ses rôles.

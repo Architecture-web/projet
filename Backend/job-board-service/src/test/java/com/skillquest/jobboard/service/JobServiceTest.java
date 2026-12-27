@@ -139,6 +139,21 @@ class JobServiceTest {
         assertThat(approved.open()).isTrue();
         assertThatThrownBy(() -> service.approve("job-1")).isInstanceOf(ConflictException.class);
         verify(notifications).notifyNewJobAsync(pending);
+        verify(notifications).notifyOfferReviewedAsync(pending);
+    }
+
+    @Test
+    void anOfferEditedByItsRecruiterWaitsForApprovalAgain() {
+        JobPosting published = job("job-1", List.of("Java"), 0);
+        when(jobs.findById("job-1")).thenReturn(Optional.of(published));
+        when(jobs.save(published)).thenReturn(published);
+
+        JobResponse byAdmin = service.update("job-1", "admin-1", true, request(ContractType.CDI, List.of("Java")));
+        assertThat(byAdmin.moderationStatus()).isEqualTo(ModerationStatus.APPROVED);
+
+        JobResponse byOwner = service.update("job-1", "rec-1", false, request(ContractType.CDI, List.of("Java")));
+        assertThat(byOwner.moderationStatus()).isEqualTo(ModerationStatus.PENDING);
+        assertThat(byOwner.open()).isFalse();
     }
 
     @Test
@@ -176,8 +191,8 @@ class JobServiceTest {
         when(jobs.findById("job-1")).thenReturn(Optional.of(existing));
         when(jobs.save(existing)).thenReturn(existing);
 
-        service.update("job-1", "rec-1", false, request(ContractType.CDI, List.of("Java")));
-        service.reopen("job-1", "rec-1", false);
+        service.update("job-1", "admin-1", true, request(ContractType.CDI, List.of("Java")));
+        service.reopen("job-1", "admin-1", true);
 
         verify(notifications, never()).notifyNewJobAsync(any());
     }

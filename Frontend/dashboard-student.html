@@ -145,9 +145,9 @@
 
   <script>
     // ---------------------------------------------------------------- session
-    const GAMIF = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8084';
-    const JOBS = localStorage.getItem('skillquest_job_api') || 'http://localhost:8085';
-    const AUTH = localStorage.getItem('skillquest_auth_api') || 'http://localhost:8081';
+    const GAMIF = localStorage.getItem('skillquest_gamification_api') || 'http://localhost:8080';
+    const JOBS = localStorage.getItem('skillquest_job_api') || 'http://localhost:8080';
+    const AUTH = localStorage.getItem('skillquest_auth_api') || 'http://localhost:8080';
     const token = localStorage.getItem('skillquest_token');
     let me = null;
     try { me = JSON.parse(localStorage.getItem('skillquest_user')); } catch (e) { me = null; }
@@ -283,5 +283,6 @@
     loadMatched();
     loadApplications();
   </script>
+  <script src="notifications.js"></script>
 </body>
 </html>

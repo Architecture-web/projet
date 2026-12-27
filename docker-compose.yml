@@ -94,14 +94,41 @@ services:
       interval: 5s
       retries: 10
 
-  # Sert aussi l'application web
+  # Point d'entrée unique : pages web et API de tous les services. Démarre en dernier
+  api-gateway:
+    <<: *app
+    build: ./Backend/api-gateway
+    image: skillquest/api-gateway
+    environment:
+      <<: *java-env
+      REDIS_HOST: redis
+      CORS_ALLOWED_ORIGINS:
+      RATE_LIMIT_PER_SECOND:
+      RATE_LIMIT_BURST:
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      redis: { condition: service_started }
+      auth-service: { condition: service_healthy }
+      gamification-service: { condition: service_healthy }
+      job-board-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+      job-notification-service: { condition: service_healthy }
+
+  # Contient aussi les pages web
   auth-service:
     <<: *app
-    build: ./Backend/auth-service
+    build:
+      context: ./Backend/auth-service
+      # Les pages web sont ajoutées au jar pendant la construction
+      additional_contexts:
+        frontend: ./Frontend
     image: skillquest/auth-service
     environment:
       <<: *java-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/skillquest_auth
+      # L'adresse du client est transmise par la gateway (limite de connexions par adresse)
+      FORWARD_HEADERS_STRATEGY: native
       # Mailpit par défaut ; définir ces variables pour un vrai serveur SMTP
       MAIL_HOST: ${MAIL_HOST:-mailpit}
       MAIL_PORT: ${MAIL_PORT:-1025}
@@ -118,6 +145,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
 
   gamification-service:
     <<: *app
@@ -164,6 +192,7 @@ services:
       mongodb: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       redis: { condition: service_started }
+      eureka-server: { condition: service_healthy }
 
   job-notification-service:
     <<: *app

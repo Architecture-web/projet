@@ -10,5 +10,5 @@ Ne jamais réutiliser ces valeurs en production.
 | Administrateur | `admin.demo@esprit.tn` | `AdminDemo2026!` |
 | Étudiant (test) | `etudiant.test@esprit.tn` | `secret123` |
 
-Connexion : http://localhost:8081/index.html → « Connexion ». L'administrateur est redirigé vers
+Connexion : http://localhost:8080/index.html → « Connexion ». L'administrateur est redirigé vers
 `dashboard-admin.html`, l'étudiant vers `dashboard-student.html`.

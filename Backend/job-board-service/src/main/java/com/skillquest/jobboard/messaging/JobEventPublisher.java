@@ -52,6 +52,20 @@ public class JobEventPublisher {
         }
     }
 
+    /** Clé de routage de {@link JobOfferReviewedEvent} (consommé par job-notification-service). */
+    public static final String OFFER_REVIEWED_ROUTING_KEY = "job.offer.reviewed";
+
+    /** Publie {@link JobOfferReviewedEvent} : l'administrateur a accepté ou refusé l'offre d'un recruteur. */
+    public void publishOfferReviewed(JobOfferReviewedEvent event) {
+        try {
+            rabbitTemplate.convertAndSend(props.messaging().exchange(), OFFER_REVIEWED_ROUTING_KEY, event);
+            log.info("[RabbitMQ] JobOfferReviewedEvent publié : offre={} décision={}", event.jobId(), event.decision());
+        } catch (AmqpException ex) {
+            log.error("[RabbitMQ] Impossible de publier JobOfferReviewedEvent (offre={}) : {}",
+                    event.jobId(), ex.getMessage());
+        }
+    }
+
     /** Publie {@link JobApplicationStatusChangedEvent} (même tolérance aux pannes que ci-dessous). */
     public void publishStatusChanged(JobApplicationStatusChangedEvent event) {
         try {

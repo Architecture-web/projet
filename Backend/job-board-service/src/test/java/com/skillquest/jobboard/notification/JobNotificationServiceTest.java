@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.util.List;
 
+import com.skillquest.jobboard.client.AuthClient;
 import com.skillquest.jobboard.config.JobBoardProperties;
 import com.skillquest.jobboard.domain.ContractType;
 import com.skillquest.jobboard.domain.JobNotificationRecord;
@@ -33,6 +34,7 @@ class JobNotificationServiceTest {
     @Mock EligibleStudentFinder finder;
     @Mock JobNotificationRecordRepository records;
     @Mock JobEventPublisher publisher;
+    @Mock AuthClient auth;
 
     JobPosting job;
 
@@ -52,7 +54,24 @@ class JobNotificationServiceTest {
                 new JobBoardProperties.Search(100, 500),
                 new JobBoardProperties.Auth("http://y", Duration.ofSeconds(1), Duration.ofSeconds(1)),
                 new JobBoardProperties.Notifications(enabled, 200, 50));
-        return new JobNotificationService(finder, records, publisher, props);
+        return new JobNotificationService(finder, records, publisher, props, auth);
+    }
+
+    @Test
+    void theRecruiterLearnsWhyTheOfferWasRejected() {
+        job.submitForReview();
+        job.reject("Trop vague");
+        when(auth.getUser("rec-1")).thenReturn(java.util.Optional.of(
+                new AuthClient.UserSummary("rec-1", " ", "rh@techscale.tn", java.util.Set.of("ROLE_RECRUITER"), true)));
+
+        service(true).notifyOfferReviewedAsync(job);
+
+        var event = org.mockito.ArgumentCaptor.forClass(com.skillquest.jobboard.messaging.JobOfferReviewedEvent.class);
+        verify(publisher).publishOfferReviewed(event.capture());
+        assertThat(event.getValue().decision()).isEqualTo(com.skillquest.jobboard.domain.ModerationStatus.REJECTED);
+        assertThat(event.getValue().reason()).isEqualTo("Trop vague");
+        assertThat(event.getValue().recruiterEmail()).isEqualTo("rh@techscale.tn");
+        assertThat(event.getValue().recruiterName()).isEqualTo("rh@techscale.tn");
     }
 
     private static EligibleStudent student(String id, int score) {

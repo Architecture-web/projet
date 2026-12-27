@@ -8,7 +8,7 @@ import com.skillquest.jobboard.domain.JobPosting;
 
 /**
  * Événement publié sur {@code skillquest.events} (routing key {@code job.application.submitted})
- * quand un candidat dépose son dossier. notification-service s'en sert pour prévenir le recruteur.
+ * quand un candidat dépose son dossier. job-notification-service s'en sert pour prévenir le recruteur.
  */
 public record JobApplicationSubmittedEvent(
         UUID eventId,
@@ -21,11 +21,16 @@ public record JobApplicationSubmittedEvent(
         String candidateId,
         int matchingScore,
         int verifiedCandidateXP,
-        Instant appliedAt) {
+        Instant appliedAt,
+        /* Adresse et noms lus auprès de auth-service ; absents s'il ne répond pas. */
+        String recruiterEmail,
+        String recruiterName,
+        String candidateName) {
 
     public static final String TYPE = "JOB_APPLICATION_SUBMITTED";
 
-    public static JobApplicationSubmittedEvent of(JobApplication application, JobPosting job) {
+    public static JobApplicationSubmittedEvent of(JobApplication application, JobPosting job,
+                                                 String recruiterEmail, String recruiterName, String candidateName) {
         return new JobApplicationSubmittedEvent(
                 UUID.randomUUID(),
                 TYPE,
@@ -37,6 +42,9 @@ public record JobApplicationSubmittedEvent(
                 application.getCandidateId(),
                 application.getMatchingScore() == null ? 0 : application.getMatchingScore(),
                 application.getVerifiedCandidateXP() == null ? 0 : application.getVerifiedCandidateXP(),
-                application.getAppliedAt());
+                application.getAppliedAt(),
+                recruiterEmail,
+                recruiterName,
+                candidateName);
     }
 }

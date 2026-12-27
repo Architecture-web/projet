@@ -65,7 +65,7 @@ public class ApplicationService {
         Optional<UserSummary> candidate = auth.getUser(saved.getCandidateId());
         return JobApplicationStatusChangedEvent.of(saved, job, previous,
                 candidate.map(UserSummary::email).orElse(null),
-                candidate.map(u -> u.fullName() == null || u.fullName().isBlank() ? u.email() : u.fullName()).orElse(null));
+                candidate.map(UserSummary::displayName).orElse(null));
     }
 
     /**
@@ -103,7 +103,11 @@ public class ApplicationService {
             throw new ConflictException("Vous avez déjà postulé à cette offre");
         }
 
-        publisher.publishApplicationSubmitted(JobApplicationSubmittedEvent.of(saved, job));
+        Optional<UserSummary> recruiter = auth.getUser(job.getRecruiterId());
+        publisher.publishApplicationSubmitted(JobApplicationSubmittedEvent.of(saved, job,
+                recruiter.map(UserSummary::email).orElse(null),
+                recruiter.map(UserSummary::displayName).orElse(null),
+                auth.getUser(candidateId).map(UserSummary::displayName).orElse(null)));
         return ApplyResponse.from(saved);
     }
 

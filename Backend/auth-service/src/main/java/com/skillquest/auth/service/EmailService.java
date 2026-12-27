@@ -25,7 +25,7 @@ public class EmailService {
     @Value("${spring.mail.username:}")
     private String mailUsername;
 
-    @Value("${app.frontend-url:http://localhost:8081}")
+    @Value("${app.frontend-url:http://localhost:8080}")
     private String frontendUrl;
 
     public EmailService(JavaMailSender mailSender) {
