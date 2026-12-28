@@ -1,0 +1,5 @@
+# Jamais dans l'image : résultats de compilation et identifiants personnels
+target
+.env
+**/*-local.properties
+*.md

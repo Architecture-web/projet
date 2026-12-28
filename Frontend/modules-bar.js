@@ -15,15 +15,21 @@
       desc: 'Authentification centralisée, hachage BCrypt, émission des JWT et rôles (RBAC).',
       links: [['Page web de la plateforme', 'http://localhost:8080/index.html']] },
     { id: 'course', name: 'Course Content', short: 'Cours', owner: 'Yassine', port: 8082, db: 'MongoDB',
-      desc: 'Catalogue de formation, chapitres, suivi d’avancement, avec recherche et avis.', links: [] },
+      desc: 'Catalogue de formation, chapitres, suivi d’avancement, avec recherche et avis.', links: [['Catalogue des cours', 'http://localhost:8080/courses.html'], ['Studio', 'http://localhost:8080/course-studio.html']] },
+    { id: 'sandbox', name: 'Code Execution & Sandbox', short: 'Sandbox', owner: 'Yassine', port: 8083, db: 'PostgreSQL',
+      desc: 'Exécution du code des étudiants dans des conteneurs Docker isolés, tests automatiques et indices.', links: [['Exercices', 'http://localhost:8080/sandbox.html']] },
     { id: 'events', name: 'Événements et webinaires', short: 'Événements', owner: 'Rayen', port: null, db: null,
-      desc: 'Nouveau module : il remplace l’ancien module Sandbox d’exécution de code.', links: [] },
+      desc: 'Nouveau module d’événements et de webinaires.', links: [] },
     { id: 'gamif', name: 'Gamification & Certification', short: 'Gamification', owner: 'Aziz Toumi', port: 8084, db: 'PostgreSQL',
       desc: 'Classement, XP, badges et certificats PDF.', links: [['Swagger du module', 'http://localhost:8084/swagger-ui.html']] },
     { id: 'jobs', name: 'Job Board & Recruitment', short: 'Job Board', owner: 'Aziz Bettaieb', port: 8085, db: 'MongoDB', mine: true,
       desc: 'Publication d’offres, matching par compétences validées et candidatures.', links: [] },
-    { id: 'community', name: 'Community', short: 'Community', owner: 'Anas', port: 8086, db: 'MongoDB + Redis',
-      desc: 'Threads d’entraide et alertes temps réel.', links: [] },
+    { id: 'community', name: 'Community & Study Groups', short: 'Community', owner: 'Anas', port: 8086, db: 'MongoDB',
+      desc: 'Forum Q&A, groupes d’étude, ressources partagées et modération.',
+      links: [['Ouvrir Communauté', 'http://localhost:8080/community.html'], ['Backoffice Admin', 'http://localhost:8080/admin-community.html'], ['Swagger Community', 'http://localhost:8086/swagger-ui.html']] },
+    { id: 'mentorship', name: 'Mentorship & Coaching', short: 'Mentorat', owner: 'Anas', port: 8089, db: 'PostgreSQL',
+      desc: 'Profils mentors certifiés, créneaux ACID anti-double-booking et sessions notées.',
+      links: [['Ouvrir Mentorat', 'http://localhost:8080/mentorship.html'], ['Swagger Mentorship', 'http://localhost:8089/swagger-ui.html']] },
     { id: 'surveys', name: 'Sondages et satisfaction', short: 'Sondages', owner: 'Maimoune', port: null, db: null,
       desc: 'Nouveau module de sondages et de mesure de satisfaction.', links: [] },
     { id: 'notif', name: 'Notifications', short: 'Notifications', owner: 'Équipe (commun)', port: 8087, db: 'MongoDB + Redis',
@@ -95,8 +101,8 @@
 
   // Liens du menu du haut dont la section n'existe pas encore dans la page : on explique pourquoi.
   var MISSING = {
-    tests: ['Épreuves Techniques', 'Cette section n’a pas encore été développée. Elle dépendait de l’ancien module Sandbox d’exécution de code, remplacé par le module « Événements et webinaires » (Rayen), lui aussi pas encore développé.'],
-    sandbox: ['Sandbox de Test', 'Cette section n’a pas encore été développée. Le module Sandbox d’exécution de code a été remplacé par le module « Événements et webinaires » (Rayen), pas encore développé lui non plus.'],
+    tests: ['Épreuves Techniques', 'Cette section n’a pas encore été développée. Les exercices de code se trouvent dans le module « Sandbox ».'],
+    sandbox: ['Sandbox de Test', 'Cette section n’a pas encore été développée. Les exercices de code se trouvent dans le module « Sandbox ».'],
     analytics: ['Statistiques', 'Cette page n’existe pas encore. Les statistiques de vos offres (offres ouvertes, candidatures, compatibilité moyenne) se trouvent dans l’onglet « Job Board ».']
   };
   var missingKey = null;
@@ -224,8 +230,8 @@
 
   // ---- Statuts en ligne / hors ligne ----
   // La gateway donne les services inscrits dans Eureka
-  var SERVICES = { auth: 'auth-service', course: 'course-service', gamif: 'gamification-service', jobs: 'job-board-service',
-    community: 'community-service', notif: 'notification-service' };
+  var SERVICES = { auth: 'auth-service', course: 'course-service', sandbox: 'code-execution-service', gamif: 'gamification-service', jobs: 'job-board-service',
+    community: 'community-service', mentorship: 'mentorship-service', notif: 'notification-service' };
 
   function refreshStatuses() {
     return fetch('http://localhost:8080/api/services', { cache: 'no-store' })

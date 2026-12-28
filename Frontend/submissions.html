@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mes soumissions — SkillQuest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { theme: { extend: { fontFamily: { mono: ['"JetBrains Mono"', 'monospace'] } } } }</script>
+  <link rel="stylesheet" href="skillquest.css">
+  <style>
+    pre.output { background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: .6rem .8rem; font-family: "JetBrains Mono", monospace; font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; }
+    pre.output.text-red-700 { color: #fca5a5; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <main class="flex-1 w-full max-w-6xl mx-auto px-5 py-8">
+    <div id="errorBox" role="alert" class="hidden mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"></div>
+    <div id="successBox" role="status" class="hidden mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-800"></div>
+    <!-- ÉCRAN 1 : historique -->
+    <section id="listView" class="hidden">
+      <h1 class="text-2xl font-extrabold">Mes soumissions</h1>
+      <p id="filter" class="sq-subtitle mb-5">Toutes vos soumissions, de la plus récente à la plus ancienne.</p>
+      <div id="submissions" class="card-clean overflow-x-auto"><div class="sq-empty">Chargement…</div></div>
+    </section>
+
+    <!-- ÉCRAN 2 : détail -->
+    <section id="detailView" class="hidden">
+      <a href="submissions.html" class="text-xs font-semibold text-slate-500 hover:text-slate-900">&larr; Mes soumissions</a>
+      <div id="detail" class="mt-3"><div class="sq-empty">Chargement…</div></div>
+    </section>
+  </main>
+
+  <script src="session.js"></script>
+  <script src="learning.js"></script>
+  <script>
+    renderHeader();
+    const submissionId = params.get('id'), exerciseId = params.get('exercise');
+
+    async function loadList() {
+      try {
+        const list = await sandboxApi('/submissions' + (exerciseId ? '?exerciseId=' + enc(exerciseId) : ''));
+        $('submissions').innerHTML = list.length === 0 ? empty('Aucune soumission. Ouvrez un <a class="text-indigo-700 underline" href="sandbox.html">exercice</a> et cliquez sur « Soumettre ».')
+          : '<table class="grid-table"><thead><tr><th>Date</th><th>Exercice</th><th>Langage</th><th>Statut</th><th>Tests</th><th>Score</th><th>Temps</th><th></th></tr></thead><tbody>' + list.map(s =>
+            '<tr><td>' + fmtDate(s.submittedAt) + '</td><td><a class="font-mono text-xs text-indigo-700 hover:underline" href="sandbox.html?exercise=' + enc(s.exerciseId) + '">' + esc(s.exerciseId) + '</a></td><td>' + LANGUAGES[s.language] + '</td><td>' + badge(...STATUSES[s.status]) + '</td>' +
+            '<td>' + (s.passedTests ?? '—') + ' / ' + (s.totalTests ?? '—') + '</td><td>' + (s.score ?? '—') + ' / ' + (s.maxScore ?? '—') + '</td><td>' + (s.executionTimeMs ?? '—') + ' ms</td>' +
+            '<td><a class="btn" href="submissions.html?id=' + enc(s.id) + '">Détail</a></td></tr>').join('') + '</tbody></table>';
+      } catch (err) { showError(err); $('submissions').innerHTML = ''; }
+    }
+
+    async function loadDetail() {
+      try {
+        const s = await sandboxApi('/submissions/' + enc(submissionId));
+        $('detail').innerHTML = '<div class="flex items-center gap-3"><h1 class="text-2xl font-extrabold">Soumission</h1>' + badge(...STATUSES[s.status]) + '</div>' +
+          '<p class="sq-subtitle mb-5">Exercice <a class="font-mono text-indigo-700 hover:underline" href="sandbox.html?exercise=' + enc(s.exerciseId) + '">' + esc(s.exerciseId) + '</a> · ' + LANGUAGES[s.language] + ' · ' + fmtDate(s.submittedAt) + '</p>' +
+          '<div class="card-clean p-5">' + (isFinal(s) ? metrics(s) + (s.status === 'ERROR' ? '' : hintBox(s)) + resultsList(s.results) : '<p class="text-sm text-slate-500">Évaluation en cours…</p>') + '</div>' +
+          '<h2 class="sq-title mt-6 mb-3">Code soumis</h2><pre class="output" style="max-height:none">' + esc(s.sourceCode) + '</pre>';
+        if (!isFinal(s)) setTimeout(loadDetail, 1500);
+      } catch (err) { showError(err); $('detail').innerHTML = ''; }
+    }
+
+    bindActions({ askHint });
+    if (submissionId) { $('detailView').classList.remove('hidden'); loadDetail(); }
+    else {
+      $('listView').classList.remove('hidden');
+      if (exerciseId) $('filter').innerHTML = 'Exercice <span class="font-mono">' + esc(exerciseId) + '</span> · <a class="text-indigo-700 underline" href="submissions.html">Tout afficher</a>';
+      loadList();
+    }
+  </script>
+  <script src="notifications.js"></script>
+</body>
+</html>

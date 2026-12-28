@@ -21,7 +21,9 @@ x-java-env: &java-env
   RABBITMQ_URI: amqp://guest:guest@rabbitmq:5672
   AUTH_SERVICE_URL: http://auth-service:8081
   GAMIFICATION_SERVICE_URL: http://gamification-service:8084
-  COURSE_SERVICE_URL: http://fake-course-service:8082
+  COURSE_SERVICE_URL: http://course-service:8082
+  COMMUNITY_SERVICE_URL: http://community-service:8086
+  MENTORSHIP_SERVICE_URL: http://mentorship-service:8089
 
 services:
   postgres:
@@ -29,7 +31,7 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${SKILLQUEST_DB_PORT:-5432}:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -44,7 +46,7 @@ services:
       MONGO_INITDB_ROOT_USERNAME: root
       MONGO_INITDB_ROOT_PASSWORD: rootpassword
     command: ["--wiredTigerCacheSizeGB", "0.25"]
-    ports: ["127.0.0.1:27017:27017"]
+    ports: ["127.0.0.1:${MONGO_PORT:-27017}:27017"]
     volumes: ["mongodata:/data/db"]
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
@@ -57,7 +59,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:3-management
-    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    ports: ["127.0.0.1:${RABBITMQ_PORT:-5672}:5672", "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 5s
@@ -80,19 +82,43 @@ services:
     environment: *java-env
     ports: ["127.0.0.1:8761:8761"]
 
-  # course-service n'est pas encore développé : un petit serveur de démonstration le remplace
-  fake-course-service:
+  course-service:
     <<: *app
-    image: node:22-alpine
-    user: node
-    init: true
-    command: ["node", "/demo/fake-course-service.js"]
-    volumes: ["./Backend/gamification-service/demo/fake-course-service.js:/demo/fake-course-service.js:ro"]
+    build: ./Backend/course-service
+    image: skillquest/course-service
+    environment:
+      <<: *java-env
+      MONGODB_URI: mongodb://root:rootpassword@mongodb:27017/skillquest_courses?authSource=admin
     ports: ["127.0.0.1:8082:8082"]
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/api/courses/1"]
-      interval: 5s
-      retries: 10
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  # Lance un conteneur bridé par exécution de code. Pour cela il pilote le Docker de la machine (docker.sock) : ce droit
+  # équivaut à un accès administrateur, à réserver au développement. Les conteneurs d'exécution, eux, n'y ont pas accès
+  code-execution-service:
+    <<: *app
+    build: ./Backend/code-execution-service
+    image: skillquest/code-execution-service
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/skillquest_submissions
+      SANDBOX_WORK_VOLUME: skillquest-sandbox
+      SANDBOX_WORK_DIR: /sandbox
+      AI_PROVIDER:
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    # Groupe propriétaire de docker.sock : 0 avec Docker Desktop ; sous Linux : stat -c %g /var/run/docker.sock
+    group_add: ["${DOCKER_GID:-0}"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - sandbox:/sandbox
+    ports: ["127.0.0.1:8083:8083"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
 
   # Point d'entrée unique : pages web et API de tous les services. Démarre en dernier
   api-gateway:
@@ -110,8 +136,12 @@ services:
       eureka-server: { condition: service_healthy }
       redis: { condition: service_started }
       auth-service: { condition: service_healthy }
+      course-service: { condition: service_healthy }
+      code-execution-service: { condition: service_healthy }
       gamification-service: { condition: service_healthy }
       job-board-service: { condition: service_healthy }
+      community-service: { condition: service_healthy }
+      mentorship-service: { condition: service_healthy }
       notification-service: { condition: service_healthy }
       job-notification-service: { condition: service_healthy }
 
@@ -174,6 +204,32 @@ services:
       rabbitmq: { condition: service_healthy }
       eureka-server: { condition: service_healthy }
 
+  community-service:
+    <<: *app
+    build: ./Backend/community-service
+    image: skillquest/community-service
+    environment:
+      <<: *java-env
+      MONGODB_URI: mongodb://root:rootpassword@mongodb:27017/skillquest_community?authSource=admin
+    ports: ["127.0.0.1:8086:8086"]
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  mentorship-service:
+    <<: *app
+    build: ./Backend/mentorship-service
+    image: skillquest/mentorship-service
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/skillquest_mentorship
+    ports: ["127.0.0.1:8089:8089"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
   notification-service:
     <<: *app
     build: ./Backend/notification-service
@@ -216,3 +272,6 @@ services:
 volumes:
   pgdata:
   mongodata:
+  sandbox:
+    # Nom fixe : code-execution-service le donne à Docker pour chaque exécution
+    name: skillquest-sandbox

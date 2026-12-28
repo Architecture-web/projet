@@ -1,0 +1,79 @@
+server:
+  port: ${PORT:8089}
+
+spring:
+  application:
+    name: mentorship-service
+  datasource:
+    url: ${DB_URL:${DATASOURCE_URL:jdbc:postgresql://localhost:5432/skillquest_mentorship}}
+    username: ${DATASOURCE_USERNAME:postgres}
+    password: ${DATASOURCE_PASSWORD:password}
+    driver-class-name: ${DATASOURCE_DRIVER:org.postgresql.Driver}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  rabbitmq:
+    addresses: ${RABBITMQ_URI:amqp://guest:guest@localhost:5672}
+    connection-timeout: 3s
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2.0
+
+mentorship:
+  community-service:
+    base-url: ${COMMUNITY_SERVICE_URL:http://localhost:8086}
+    connect-timeout: 2s
+    read-timeout: 4s
+  auth-service:
+    base-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+    connect-timeout: 2s
+    read-timeout: 4s
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:8080,http://localhost:8081,http://localhost:8086,http://localhost:3000,http://localhost:5173}
+  security:
+    jwt-secret: ${JWT_SECRET:skillquest_super_secret_jwt_key_2026_at_least_256_bits_long_and_robust_security}
+    require-auth: ${REQUIRE_AUTH:false}
+    require-admin-auth: ${REQUIRE_ADMIN_AUTH:true}
+    internal-api-key: ${INTERNAL_API_KEY:skillquest-dev-internal-key}
+  messaging:
+    exchange: skillquest.events
+    dead-letter-exchange: skillquest.events.dlx
+    dead-letter-queue: mentorship.dead-letter.queue
+    mentor-verified-routing-key: mentorship.mentor.verified
+    session-booked-routing-key: mentorship.session.booked
+    session-completed-routing-key: mentorship.session.completed
+    comment-upvoted-queue: mentorship.comment-upvoted.queue
+    comment-upvoted-routing-key: community.comment.upvoted
+    solution-accepted-queue: mentorship.solution-accepted.queue
+    solution-accepted-routing-key: community.solution.accepted
+    abuse-reported-queue: mentorship.abuse-reported.queue
+    abuse-reported-routing-key: community.user.reported
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+
+springdoc:
+  paths-to-match: /api/mentorship/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

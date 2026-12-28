@@ -15,8 +15,12 @@
     <module>eureka-server</module>
     <module>api-gateway</module>
     <module>auth-service</module>
+    <module>course-service</module>
+    <module>code-execution-service</module>
     <module>gamification-service</module>
     <module>job-board-service</module>
+    <module>community-service</module>
+    <module>mentorship-service</module>
     <module>notification-service</module>
   </modules>
 

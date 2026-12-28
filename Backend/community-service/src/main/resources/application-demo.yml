@@ -1,0 +1,28 @@
+# Profil démo autonome sans Docker/MongoDB/RabbitMQ/Eureka :
+#   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.mongo.MongoRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+  data:
+    mongodb:
+      repositories:
+        enabled: false
+
+eureka:
+  client:
+    enabled: false
+
+management:
+  health:
+    mongo:
+      enabled: false
+    rabbit:
+      enabled: false
+
+community:
+  security:
+    require-admin-auth: false

@@ -1,0 +1,19 @@
+# Base PostgreSQL du service (RabbitMQ : docker-compose.yml de gamification-service).
+#   docker compose up -d
+# Si un PostgreSQL occupe deja le port 5432 (ex. celui de gamification-service), ne pas lancer ce fichier :
+# creer seulement la base dans ce serveur ->  CREATE DATABASE skillquest_submissions;
+services:
+  postgres:
+    image: postgres:15
+    container_name: skillquest-submissions-db
+    environment:
+      POSTGRES_DB: skillquest_submissions
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - submissions-pgdata:/var/lib/postgresql/data
+
+volumes:
+  submissions-pgdata:

@@ -18,8 +18,10 @@ import uuid
 
 AUTH, GAMIF, JOBS = 'http://localhost:8081', 'http://localhost:8084', 'http://localhost:8085'
 NOTIF, JOB_NOTIF, MAIL = 'http://localhost:8087', 'http://localhost:8088', 'http://localhost:8025'
+COURSE, SANDBOX = 'http://localhost:8082', 'http://localhost:8083'
+COMMUNITY, MENTORSHIP = 'http://localhost:8086', 'http://localhost:8089'
 GATEWAY = 'http://localhost:8080'
-RABBIT = 'http://localhost:15672/api'
+RABBIT = f"http://localhost:{os.environ.get('RABBITMQ_UI_PORT', '15672')}/api"
 RABBIT_AUTH = {'Authorization': 'Basic ' + base64.b64encode(b'guest:guest').decode()}
 
 
@@ -159,26 +161,28 @@ def test_sync_and_registration():
 def test_logout(session):
     token = session['accessToken']
     urls = [GAMIF + '/api/quizzes', JOBS + '/api/jobs/applications/mine', NOTIF + '/api/notifications',
-            JOB_NOTIF + '/api/notifications']
+            JOB_NOTIF + '/api/notifications', COURSE + '/api/courses/enrollments/me', SANDBOX + '/api/submissions']
     before = [call('GET', url, token=token)[0] for url in urls]
-    check('jeton accepté par les 4 services avant la déconnexion', before == [200] * 4, before)
+    check('jeton accepté par les 6 services avant la déconnexion', before == [200] * 6, before)
     call('POST', AUTH + '/api/auth/logout', {'refreshToken': session['refreshToken']}, token)
-    refused = wait(lambda: [call('GET', url, token=token)[0] for url in urls] == [401] * 4, 5)
-    check('auth.token.revoked : jeton refusé par les 4 services après la déconnexion', refused,
+    refused = wait(lambda: [call('GET', url, token=token)[0] for url in urls] == [401] * 6, 5)
+    check('auth.token.revoked : jeton refusé par les 6 services après la déconnexion', refused,
           [call('GET', url, token=token)[0] for url in urls])
 
 
 def test_gateway(token):
     print('\n-- API Gateway')
     _, running = call('GET', GATEWAY + '/api/services')
-    expected = {'auth-service', 'gamification-service', 'job-board-service', 'notification-service', 'job-notification-service'}
-    check('Eureka connaît les 5 services', expected <= set(running), running)
+    expected = {'auth-service', 'gamification-service', 'job-board-service', 'notification-service', 'job-notification-service',
+                'course-service', 'code-execution-service', 'community-service', 'mentorship-service'}
+    check('Eureka connaît les 9 services', expected <= set(running), running)
     check("page d'accueil servie par la gateway", call('GET', GATEWAY + '/index.html')[0] == 200)
-    paths = ['/api/quizzes', '/api/jobs/applications/mine', '/api/notifications', '/api/job-notifications']
+    paths = ['/api/quizzes', '/api/jobs/applications/mine', '/api/notifications', '/api/job-notifications',
+             '/api/courses/enrollments/me', '/api/submissions']
     got = [call('GET', GATEWAY + path, token=token)[0] for path in paths]
-    check('les 4 services répondent à travers la gateway', got == [200] * 4, got)
+    check('les 6 services répondent à travers la gateway', got == [200] * 6, got)
     got = [call('GET', GATEWAY + path)[0] for path in paths]
-    check('sans jeton : refusé (401)', got == [401] * 4, got)
+    check('sans jeton : refusé (401)', got == [401] * 6, got)
     got = [call('POST', GATEWAY + path, {}, token, INTERNAL)[0]
            for path in ('/api/notifications/direct-email', '/api/gamification/profiles')]
     check('routes internes fermées (403), même avec la clé interne', got == [403] * 2, got)
@@ -206,6 +210,20 @@ def test_abuse(address, user_id):
     check("message illisible : déplacé dans la file d'erreurs", wait(lambda: dead() > before, 20))
 
 
+def test_community_and_mentorship(token):
+    print('\n-- Community <-> Mentorship (REST Synchrone & RabbitMQ Asynchrone)')
+    status, threads = call('GET', GATEWAY + '/api/community/threads')
+    check('gateway -> community-service : liste des fils publique (200)', status == 200 and isinstance(threads, list), status)
+    status, stats = call('GET', GATEWAY + '/api/community/users/1029ab42-1111-2222-3333-000000000002/stats')
+    check('community-service expose les stats pour mentorship-service', status == 200 and 'reputationScore' in stats, status)
+    status, mentors = call('GET', GATEWAY + '/api/mentorship/mentors')
+    check('gateway -> mentorship-service : liste des mentors publique (200)', status == 200 and isinstance(mentors, list), status)
+    status, _ = call('GET', GATEWAY + '/api/community/admin/overview', token=token)
+    check('community admin refusé pour ROLE_STUDENT (403)', status == 403, status)
+    status, _ = call('GET', GATEWAY + '/api/mentorship/admin/overview', token=token)
+    check('mentorship admin refusé pour ROLE_STUDENT (403)', status == 403, status)
+
+
 def test_broker_outage():
     print('\n-- Panne de RabbitMQ')
     subprocess.run(['docker', 'compose', 'stop', 'rabbitmq'], check=True, capture_output=True)
@@ -223,6 +241,7 @@ def test_broker_outage():
 if __name__ == '__main__':
     account, account_id, tokens = test_sync_and_registration()
     test_gateway(tokens['accessToken'])
+    test_community_and_mentorship(tokens['accessToken'])
     test_logout(tokens)
     test_abuse(account, account_id)
     if '--pannes' in sys.argv:

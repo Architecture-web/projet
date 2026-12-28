@@ -1,0 +1,24 @@
+# Infrastructure locale pour community-service : MongoDB 6 + RabbitMQ (interface web :15672).
+#   docker compose up -d
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: skillquest-community-db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: rootpassword
+      MONGO_INITDB_DATABASE: skillquest_community
+    ports:
+      - "27017:27017"
+    volumes:
+      - community-mongodata:/data/db
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: skillquest-rabbitmq
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # Interface web : http://localhost:15672 (guest / guest)
+
+volumes:
+  community-mongodata:

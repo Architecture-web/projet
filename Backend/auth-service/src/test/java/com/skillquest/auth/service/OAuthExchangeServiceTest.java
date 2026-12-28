@@ -92,7 +92,7 @@ class OAuthExchangeServiceTest {
     void gitHubPrivateEmailIsReadFromTheEmailsApi() {
         expectToken(GITHUB_TOKEN, "{\"access_token\":\"abc\"}");
         expectGet(GITHUB_USER, "{\"id\":42,\"login\":\"ada\"}");
-        expectGet(GITHUB_USER + "/emails", "[{\"email\":\"old@example.tn\",\"primary\":false},{\"email\":\"ada@example.tn\",\"primary\":true}]");
+        expectGet(GITHUB_USER + "/emails", "[{\"email\":\"old@example.tn\",\"primary\":false},{\"email\":\"ada@example.tn\",\"primary\":true,\"verified\":true}]");
 
         service.processGitHubCallback("the-code");
 
@@ -100,6 +100,17 @@ class OAuthExchangeServiceTest {
         assertThat(request.getEmail()).isEqualTo("ada@example.tn");
         assertThat(request.getFirstName()).isEqualTo("ada");
         assertThat(request.getLastName()).isEqualTo("GitHub");
+    }
+
+    @Test
+    void anUnverifiedGitHubEmailIsNeverUsed() {
+        expectToken(GITHUB_TOKEN, "{\"access_token\":\"abc\"}");
+        expectGet(GITHUB_USER, "{\"id\":42,\"login\":\"ada\"}");
+        expectGet(GITHUB_USER + "/emails", "[{\"email\":\"victime@example.tn\",\"primary\":true,\"verified\":false}]");
+
+        service.processGitHubCallback("the-code");
+
+        assertThat(loggedIn().getEmail()).isEqualTo("ada@github.user");
     }
 
     @Test

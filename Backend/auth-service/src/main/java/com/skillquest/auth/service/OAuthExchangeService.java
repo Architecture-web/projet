@@ -117,7 +117,7 @@ public class OAuthExchangeService {
                     List<Map<String, Object>> emails = emailsResponse.getBody();
                     if (emails != null) {
                         for (Map<String, Object> em : emails) {
-                            if (Boolean.TRUE.equals(em.get("primary"))) {
+                            if (Boolean.TRUE.equals(em.get("primary")) && Boolean.TRUE.equals(em.get("verified"))) {
                                 email = (String) em.get("email");
                                 break;
                             }

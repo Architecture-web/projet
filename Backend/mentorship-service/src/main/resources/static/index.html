@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mentorat &amp; Sessions — SkillQuest</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    body { background: #f8fafc; color: #0f172a; font-family: "Inter", system-ui, sans-serif; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="font-extrabold text-slate-900 text-lg">SkillQuest</span>
+        <span class="text-slate-300">/</span>
+        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
+          MENTORSHIP-SERVICE :8089 (PostgreSQL)
+        </span>
+      </div>
+      <div class="flex items-center gap-3 text-sm">
+        <a href="/admin.html" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-medium">Backoffice Admin</a>
+        <a href="http://localhost:8086/" target="_blank" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-medium">Community (:8086)</a>
+        <a href="/swagger-ui.html" target="_blank" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 font-medium">Swagger UI</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-8 space-y-8">
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="card p-6 lg:col-span-2">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold">Mentors &amp; Statuts</h2>
+          <button onclick="loadAll()" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50">Actualiser</button>
+        </div>
+        <div id="mentorsList" class="space-y-3 text-sm"></div>
+      </div>
+
+      <div class="card p-6">
+        <h2 class="text-lg font-bold mb-1">Candidater comme Mentor</h2>
+        <p class="text-xs text-slate-500 mb-4">Appelle <code class="font-mono">community-service</code> en REST synchrone pour vérifier la réputation.</p>
+        <form onsubmit="applyMentor(event)" class="space-y-3 text-sm">
+          <input id="applyUserId" class="w-full px-3 py-2 border rounded-lg" placeholder="User ID" value="9823f4a1-7c2a-4a61-b952-000000000001" required />
+          <input id="applyName" class="w-full px-3 py-2 border rounded-lg" placeholder="Nom complet" value="Sarah Benali" required />
+          <input id="applySpec" class="w-full px-3 py-2 border rounded-lg" placeholder="Spécialités (virgules)" value="Spring Boot, RabbitMQ, Architecture" required />
+          <textarea id="applyBio" rows="2" class="w-full px-3 py-2 border rounded-lg" required>Mentore passionnée par les architectures distribuées et les échanges RabbitMQ.</textarea>
+          <button class="w-full py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Soumettre (REST Synchrone)</button>
+        </form>
+        <div id="applyResult" class="mt-3 text-xs"></div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="card p-6">
+        <h2 class="text-lg font-bold mb-4">Créneaux Disponibles (Anti-Double-Booking ACID)</h2>
+        <div id="slotsList" class="space-y-3 text-sm"></div>
+      </div>
+      <div class="card p-6">
+        <h2 class="text-lg font-bold mb-4">Sessions de Mentorat</h2>
+        <div id="sessionsList" class="space-y-3 text-sm"></div>
+      </div>
+    </section>
+
+    <section class="card p-6">
+      <h2 class="text-lg font-bold mb-2">Journal des Événements RabbitMQ (<code class="font-mono text-sm">skillquest.events</code>)</h2>
+      <div id="eventsList" class="space-y-2 text-xs font-mono"></div>
+    </section>
+  </main>
+
+  <script>
+    const api = (p, opt) => fetch(p, opt).then(async r => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.message || r.statusText);
+      return data;
+    });
+
+    async function loadAll() {
+      const [mentors, slots, sessions, events] = await Promise.all([
+        api('/api/mentorship/mentors'),
+        api('/api/mentorship/slots'),
+        api('/api/mentorship/sessions'),
+        api('/api/mentorship/events')
+      ]);
+
+      document.getElementById('mentorsList').innerHTML = mentors.map(m => `
+        <div class="p-4 rounded-xl border border-slate-200 flex items-start justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-900">${m.displayName}</span>
+              <span class="text-xs px-2 py-0.5 rounded-full font-semibold ${m.status === 'VERIFIED' ? 'bg-emerald-100 text-emerald-700' : m.status === 'SUSPENDED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}">${m.status}</span>
+            </div>
+            <p class="text-slate-600 mt-1">${m.bio}</p>
+            <div class="text-xs text-slate-500 mt-2">
+              Réputation communauté : <b>${m.communityReputationScore}</b> · Note : <b>${m.averageRating}/5</b> · Sessions : <b>${m.completedSessionsCount}</b>
+            </div>
+          </div>
+          ${m.status === 'PENDING' ? `<button onclick="verifyMentor('${m.userId}')" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 text-white">Vérifier (RabbitMQ)</button>` : ''}
+        </div>
+      `).join('') || '<p class="text-slate-400">Aucun mentor.</p>';
+
+      document.getElementById('slotsList').innerHTML = slots.map(s => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-semibold">${s.topic}</div>
+            <div class="text-xs text-slate-500">Mentor: ${s.mentorUserId.slice(0,8)}... · Statut: <b>${s.status}</b></div>
+          </div>
+          ${s.status === 'OPEN' ? `<button onclick="bookSlot('${s.id}')" class="px-3 py-1.5 text-xs rounded-lg bg-slate-900 text-white">Réserver</button>` : `<span class="text-xs text-slate-400">${s.status}</span>`}
+        </div>
+      `).join('') || '<p class="text-slate-400">Aucun créneau.</p>';
+
+      document.getElementById('sessionsList').innerHTML = sessions.map(s => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-semibold">${s.topic}</div>
+            <div class="text-xs text-slate-500">${s.mentorName} ↔ ${s.menteeName} · Statut: <b>${s.status}</b> ${s.rating ? '· ⭐ ' + s.rating + '/5' : ''}</div>
+          </div>
+          ${s.status === 'SCHEDULED' ? `<button onclick="completeSession('${s.id}')" class="px-3 py-1.5 text-xs rounded-lg bg-emerald-600 text-white">Clôturer &amp; Publier</button>` : ''}
+        </div>
+      `).join('') || '<p class="text-slate-400">Aucune session réservée.</p>';
+
+      document.getElementById('eventsList').innerHTML = events.slice().reverse().map(e => `
+        <div class="p-2 rounded bg-slate-50 border border-slate-200">
+          <span class="font-bold text-blue-700">[${e.direction}]</span> ${e.eventName} <span class="text-slate-500">(${e.routingKey})</span>
+        </div>
+      `).join('') || '<p class="text-slate-400 font-sans text-sm">Aucun événement enregistré pour l\'instant.</p>';
+    }
+
+    async function applyMentor(e) {
+      e.preventDefault();
+      const box = document.getElementById('applyResult');
+      try {
+        const res = await api('/api/mentorship/mentors/apply', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            userId: document.getElementById('applyUserId').value,
+            displayName: document.getElementById('applyName').value,
+            specialties: document.getElementById('applySpec').value.split(',').map(s => s.trim()),
+            bio: document.getElementById('applyBio').value
+          })
+        });
+        box.innerHTML = `<div class="p-2 rounded bg-emerald-50 text-emerald-800">Créé (${res.status}) · Synced Community: <b>${res.syncedFromCommunityService}</b> · Score: <b>${res.communityReputationScore}</b></div>`;
+        loadAll();
+      } catch (err) {
+        box.innerHTML = `<div class="p-2 rounded bg-red-50 text-red-700">${err.message}</div>`;
+      }
+    }
+
+    async function verifyMentor(userId) {
+      await api(`/api/mentorship/mentors/${userId}/verify`, { method: 'PATCH' });
+      loadAll();
+    }
+
+    async function bookSlot(slotId) {
+      await api(`/api/mentorship/slots/${slotId}/book`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          menteeUserId: '9823f4a1-7c2a-4a61-b952-000000000001',
+          menteeName: 'Sarah Benali',
+          studyGroupId: 'grp_demo_1',
+          communityThreadId: 'thr_demo_1'
+        })
+      });
+      loadAll();
+    }
+
+    async function completeSession(sessionId) {
+      await api(`/api/mentorship/sessions/${sessionId}/complete`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          rating: 5,
+          feedback: 'Session excellente sur les architectures distribuées !',
+          summaryMarkdown: 'Points clés retenus : TopicExchange skillquest.events, DLQ, verrou pessimiste PostgreSQL et RestClient avec fallback.'
+        })
+      });
+      loadAll();
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>

@@ -50,10 +50,37 @@ spring:
             - Path=/api/gamification/**,/api/quizzes/**,/api/certifications/**,/api/admin/**
           filters:
             - *limit
+        - id: course
+          uri: lb://course-service
+          predicates:
+            - Path=/api/courses/**
+          filters:
+            - *limit
+        - id: code-execution
+          uri: lb://code-execution-service
+          predicates:
+            - Path=/api/submissions/**,/api/exercises/**
+          filters:
+            - *limit
+          metadata:
+            # Exécuter tous les tests d'un exercice ou demander un indice à l'IA peut dépasser 20 secondes
+            response-timeout: 60000
         - id: job-board
           uri: lb://job-board-service
           predicates:
             - Path=/api/jobs/**
+          filters:
+            - *limit
+        - id: community
+          uri: lb://community-service
+          predicates:
+            - Path=/api/community/**
+          filters:
+            - *limit
+        - id: mentorship
+          uri: lb://mentorship-service
+          predicates:
+            - Path=/api/mentorship/**
           filters:
             - *limit
         - id: notification

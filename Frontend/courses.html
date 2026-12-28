@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cours — SkillQuest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { theme: { extend: { fontFamily: { mono: ['"JetBrains Mono"', 'monospace'] } } } }</script>
+  <link rel="stylesheet" href="skillquest.css">
+</head>
+<body class="min-h-screen flex flex-col">
+  <main class="flex-1 w-full max-w-6xl mx-auto px-5 py-8">
+    <div id="errorBox" role="alert" class="hidden mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"></div>
+    <div id="successBox" role="status" class="hidden mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-800"></div>
+    <section id="mine" class="hidden mb-8">
+      <h2 class="sq-title mb-3">Mes cours</h2>
+      <div id="myCourses" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <div class="flex items-end justify-between flex-wrap gap-3 mb-4">
+      <div>
+        <h1 class="text-2xl font-extrabold">Catalogue des cours</h1>
+        <p class="sq-subtitle">Inscrivez-vous, suivez les leçons et validez les exercices de code.</p>
+      </div>
+      <a id="newCourse" href="course-studio.html?new=1" class="btn btn-primary hidden">Nouveau cours</a>
+    </div>
+
+    <form id="filters" class="card-clean p-4 mb-5 flex items-end gap-3 flex-wrap">
+      <div class="flex-1 min-w-[200px]"><label class="label" for="q">Rechercher un titre</label><input id="q" class="field" placeholder="ex. architecture, java…"></div>
+      <div class="w-48"><label class="label" for="difficulty">Difficulté</label>
+        <select id="difficulty" class="field"><option value="">Toutes</option></select></div>
+      <button class="btn btn-primary" type="submit">Rechercher</button>
+    </form>
+
+    <p id="total" class="text-xs text-slate-500 mb-3"></p>
+    <div id="courses" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"><div class="sq-empty">Chargement…</div></div>
+    <div id="pager"></div>
+  </main>
+
+  <script src="session.js"></script>
+  <script src="learning.js"></script>
+  <script>
+    renderHeader();
+    if (isStaff) $('newCourse').classList.remove('hidden');
+    $('difficulty').innerHTML += Object.entries(DIFFICULTIES).map(([k, v]) => '<option value="' + k + '">' + v + '</option>').join('');
+
+    async function loadCourses(page = 0) {
+      try {
+        const query = new URLSearchParams({ page, size: 9, published: true });
+        if ($('q').value.trim()) query.set('q', $('q').value.trim());
+        if ($('difficulty').value) query.set('difficulty', $('difficulty').value);
+        const r = await courseApi('?' + query);
+        $('total').textContent = r.totalElements + ' cours trouvé(s)';
+        $('courses').innerHTML = r.content.map(c =>
+          '<a href="course.html?id=' + enc(c.id) + '" class="card-clean p-5 flex flex-col">' +
+          '<div>' + badge('info', DIFFICULTIES[c.difficulty]) + '</div>' +
+          '<h3 class="font-bold text-slate-900 mt-3">' + esc(c.title) + '</h3>' +
+          '<p class="text-xs text-slate-500 mt-1 flex-1 line-clamp-3">' + esc(c.description || 'Pas de description.') + '</p>' +
+          '<div class="text-xs text-slate-500 mt-4 flex justify-between gap-2"><span>' + c.moduleCount + ' module(s) · ' + c.lessonCount + ' leçon(s)</span>' +
+          '<span class="truncate" data-user="' + esc(c.instructorId) + '"></span></div></a>').join('') ||
+          '<div class="sq-empty md:col-span-2 lg:col-span-3">Aucun cours ne correspond à votre recherche.</div>';
+        $('pager').innerHTML = pager(r);
+        fillNames($('courses'));
+      } catch (err) { showError(err); $('courses').innerHTML = ''; }
+    }
+
+    async function loadMine() {
+      try {
+        const list = await courseApi('/enrollments/me');
+        $('mine').classList.toggle('hidden', list.length === 0);
+        $('myCourses').innerHTML = list.map(e =>
+          '<a href="course.html?id=' + enc(e.courseId) + '" class="card-clean p-5"><div class="flex items-center justify-between gap-2">' +
+          '<h3 class="font-bold text-sm text-slate-900 truncate">' + esc(e.courseTitle) + '</h3><strong class="text-sm">' + e.percent + ' %</strong></div>' +
+          '<div class="my-3">' + progressBar(e.percent) + '</div><p class="text-xs text-slate-500 truncate">' +
+          (e.completedAt ? 'Terminé le ' + fmtDay(e.completedAt) : 'À suivre : ' + esc(e.nextLessonTitle || '—')) + '</p></a>').join('');
+      } catch (err) { showError(err); }
+    }
+
+    $('filters').addEventListener('submit', e => { e.preventDefault(); clearMessages(); loadCourses(); });
+    $('difficulty').addEventListener('change', () => loadCourses());
+    bindActions({ page: el => loadCourses(Number(el.dataset.page)) });
+    window.addEventListener('pageshow', e => { if (e.persisted) { loadCourses(); loadMine(); } });
+    loadCourses();
+    loadMine();
+  </script>
+  <script src="notifications.js"></script>
+</body>
+</html>

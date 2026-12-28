@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Backoffice Admin — Community &amp; Mentorship | SkillQuest</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    body { background: #f8fafc; color: #0f172a; font-family: "Inter", system-ui, sans-serif; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+    .tab-btn.active { background: #0f172a; color: #fff; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="font-extrabold text-slate-900 text-lg">SkillQuest</span>
+        <span class="text-slate-300">/</span>
+        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono">
+          BACKOFFICE ADMIN · CRUD COMPLET
+        </span>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="authBadge" class="px-2.5 py-1 rounded-full font-semibold bg-amber-50 text-amber-700 border border-amber-200">Non connecté</span>
+        <a href="http://localhost:8086/" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-medium">Community</a>
+        <a href="http://localhost:8089/" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-medium">Mentorship</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-6 space-y-6">
+    <!-- Auth & Gateway Config -->
+    <section class="card p-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end text-xs">
+        <div class="lg:col-span-3">
+          <label class="block font-semibold text-slate-600 mb-1">Mode API (Gateway ou Direct)</label>
+          <select id="apiMode" onchange="saveConfig()" class="w-full px-3 py-2 border rounded-lg bg-white">
+            <option value="gateway">API Gateway (http://localhost:8080)</option>
+            <option value="direct">Direct (:8086 &amp; :8089)</option>
+          </select>
+        </div>
+        <div class="lg:col-span-3">
+          <label class="block font-semibold text-slate-600 mb-1">Email Admin (auth-service :8081)</label>
+          <input id="adminEmail" class="w-full px-3 py-2 border rounded-lg" value="admin.demo@esprit.tn" />
+        </div>
+        <div class="lg:col-span-2">
+          <label class="block font-semibold text-slate-600 mb-1">Mot de passe</label>
+          <input id="adminPass" type="password" class="w-full px-3 py-2 border rounded-lg" value="AdminDemo2026!" />
+        </div>
+        <div class="lg:col-span-2 flex gap-2">
+          <button onclick="loginAdmin()" class="w-full py-2 px-3 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Connexion Admin</button>
+          <button onclick="logoutAdmin()" class="py-2 px-3 rounded-lg border border-slate-200 hover:bg-slate-50">Sortir</button>
+        </div>
+        <div class="lg:col-span-2">
+          <button onclick="refreshAll()" class="w-full py-2 px-3 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800">Actualiser tout</button>
+        </div>
+      </div>
+      <div class="mt-3 flex flex-col sm:flex-row gap-2 items-center text-xs">
+        <input id="manualToken" class="flex-1 w-full px-3 py-1.5 border rounded-lg font-mono text-[11px]" placeholder="Ou coller directement un accessToken JWT ROLE_ADMIN..." />
+        <button onclick="applyManualToken()" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 font-medium">Appliquer JWT</button>
+      </div>
+      <div id="statusBanner" class="mt-3 hidden text-xs p-2.5 rounded-lg"></div>
+    </section>
+
+    <!-- KPIs -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-center">
+      <div class="card p-3"><div class="text-xs text-slate-500">Fils Q&amp;A</div><div id="kpiThreads" class="text-xl font-extrabold">-</div></div>
+      <div class="card p-3"><div class="text-xs text-slate-500">Commentaires</div><div id="kpiComments" class="text-xl font-extrabold">-</div></div>
+      <div class="card p-3"><div class="text-xs text-slate-500">Groupes</div><div id="kpiGroups" class="text-xl font-extrabold">-</div></div>
+      <div class="card p-3"><div class="text-xs text-slate-500">Ressources</div><div id="kpiResources" class="text-xl font-extrabold">-</div></div>
+      <div class="card p-3"><div class="text-xs text-slate-500">Abus en attente</div><div id="kpiReports" class="text-xl font-extrabold text-rose-600">-</div></div>
+      <div class="card p-3"><div class="text-xs text-slate-500">Mentors Vérifiés</div><div id="kpiMentors" class="text-xl font-extrabold text-emerald-600">-</div></div>
+      <div class="card p-3"><div class="text-xs text-slate-500">Créneaux OPEN</div><div id="kpiSlots" class="text-xl font-extrabold text-blue-600">-</div></div>
+      <div class="card p-3"><div class="text-xs text-slate-500">Sessions Finies</div><div id="kpiSessions" class="text-xl font-extrabold text-indigo-600">-</div></div>
+    </section>
+
+    <!-- Tabs -->
+    <nav class="flex flex-wrap gap-2 text-xs font-semibold">
+      <button onclick="switchTab('threads', this)" class="tab-btn active px-4 py-2 rounded-xl border border-slate-200">1. Forum Q&amp;A</button>
+      <button onclick="switchTab('groups', this)" class="tab-btn px-4 py-2 rounded-xl border border-slate-200 bg-white">2. Groupes d'étude</button>
+      <button onclick="switchTab('resources', this)" class="tab-btn px-4 py-2 rounded-xl border border-slate-200 bg-white">3. Ressources</button>
+      <button onclick="switchTab('reports', this)" class="tab-btn px-4 py-2 rounded-xl border border-slate-200 bg-white">4. Modération Abus</button>
+      <button onclick="switchTab('mentors', this)" class="tab-btn px-4 py-2 rounded-xl border border-slate-200 bg-white">5. Mentors (PostgreSQL)</button>
+      <button onclick="switchTab('slots', this)" class="tab-btn px-4 py-2 rounded-xl border border-slate-200 bg-white">6. Créneaux &amp; Sessions</button>
+    </nav>
+
+    <!-- TAB 1: THREADS -->
+    <section id="tab-threads" class="tab-panel card p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">CRUD Forum Q&amp;A (Community)</h2>
+        <button onclick="openCreateThread()" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-semibold">+ Nouveau fil</button>
+      </div>
+      <div id="threadsTable" class="space-y-2 text-sm"></div>
+    </section>
+
+    <!-- TAB 2: GROUPS -->
+    <section id="tab-groups" class="tab-panel hidden card p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">CRUD Groupes d'étude (Community)</h2>
+        <button onclick="openCreateGroup()" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-semibold">+ Nouveau groupe</button>
+      </div>
+      <div id="groupsTable" class="space-y-2 text-sm"></div>
+    </section>
+
+    <!-- TAB 3: RESOURCES -->
+    <section id="tab-resources" class="tab-panel hidden card p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">CRUD Ressources Partagées (Community)</h2>
+        <button onclick="openCreateResource()" class="px-3 py-1.5 text-xs rounded-lg bg-blue-600 text-white font-semibold">+ Nouvelle ressource</button>
+      </div>
+      <div id="resourcesTable" class="space-y-2 text-sm"></div>
+    </section>
+
+    <!-- TAB 4: REPORTS -->
+    <section id="tab-reports" class="tab-panel hidden card p-6 space-y-4">
+      <h2 class="text-base font-bold">Modération des Signalements d'Abus</h2>
+      <div id="reportsTable" class="space-y-2 text-sm"></div>
+    </section>
+
+    <!-- TAB 5: MENTORS -->
+    <section id="tab-mentors" class="tab-panel hidden card p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">CRUD Mentors (Mentorship · PostgreSQL)</h2>
+        <button onclick="openCreateMentor()" class="px-3 py-1.5 text-xs rounded-lg bg-emerald-600 text-white font-semibold">+ Nouveau mentor</button>
+      </div>
+      <div id="mentorsTable" class="space-y-2 text-sm"></div>
+    </section>
+
+    <!-- TAB 6: SLOTS & SESSIONS -->
+    <section id="tab-slots" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="card p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold">CRUD Créneaux</h2>
+          <button onclick="openCreateSlot()" class="px-3 py-1.5 text-xs rounded-lg bg-emerald-600 text-white font-semibold">+ Nouveau créneau</button>
+        </div>
+        <div id="slotsTable" class="space-y-2 text-sm"></div>
+      </div>
+      <div class="card p-6 space-y-4">
+        <h2 class="text-base font-bold">CRUD Sessions de Mentorat</h2>
+        <div id="sessionsTable" class="space-y-2 text-sm"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let jwtToken = localStorage.getItem('skillquest_token') || localStorage.getItem('accessToken') || localStorage.getItem('token') || '';
+    const state = { threads: [], groups: [], resources: [], reports: [], mentors: [], slots: [], sessions: [] };
+
+    function baseUrls() {
+      const mode = document.getElementById('apiMode').value;
+      if (mode === 'gateway') {
+        return { community: 'http://localhost:8080', mentorship: 'http://localhost:8080', auth: 'http://localhost:8080' };
+      }
+      return { community: 'http://localhost:8086', mentorship: 'http://localhost:8089', auth: 'http://localhost:8081' };
+    }
+
+    function saveConfig() {
+      localStorage.setItem('sq_admin_mode', document.getElementById('apiMode').value);
+      refreshAll();
+    }
+
+    function showBanner(msg, ok = true) {
+      const el = document.getElementById('statusBanner');
+      el.className = 'mt-3 text-xs p-2.5 rounded-lg ' + (ok ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function updateAuthBadge() {
+      const badge = document.getElementById('authBadge');
+      if (jwtToken) {
+        badge.textContent = 'JWT Admin actif';
+        badge.className = 'px-2.5 py-1 rounded-full font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+      } else {
+        badge.textContent = 'Sans JWT (mode démo ou auth requise)';
+        badge.className = 'px-2.5 py-1 rounded-full font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+      }
+    }
+
+    async function api(url, opts = {}) {
+      const headers = { ...(opts.headers || {}) };
+      if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+      if (jwtToken) headers['Authorization'] = 'Bearer ' + jwtToken;
+      const res = await fetch(url, { ...opts, headers });
+      if (res.status === 204) return null;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((res.status === 401 || res.status === 403)
+        ? `Accès refusé (${res.status}) : connectez-vous avec un compte ROLE_ADMIN`
+        : (data.message || `Erreur HTTP ${res.status}`));
+      return data;
+    }
+
+    async function loginAdmin() {
+      try {
+        const { auth } = baseUrls();
+        const res = await fetch(`${auth}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('adminEmail').value,
+            password: document.getElementById('adminPass').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.accessToken) throw new Error(data.message || 'Échec de connexion auth-service');
+        jwtToken = data.accessToken;
+        localStorage.setItem('accessToken', jwtToken);
+        document.getElementById('manualToken').value = jwtToken;
+        updateAuthBadge();
+        showBanner('Connecté en tant que ROLE_ADMIN via auth-service.');
+        refreshAll();
+      } catch (e) {
+        showBanner(e.message, false);
+      }
+    }
+
+    function applyManualToken() {
+      jwtToken = document.getElementById('manualToken').value.trim().replace(/^Bearer\s+/i, '');
+      localStorage.setItem('accessToken', jwtToken);
+      updateAuthBadge();
+      showBanner('Jeton JWT mis à jour.');
+      refreshAll();
+    }
+
+    function logoutAdmin() {
+      jwtToken = '';
+      localStorage.removeItem('accessToken');
+      document.getElementById('manualToken').value = '';
+      updateAuthBadge();
+      showBanner('Déconnecté.', true);
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('tab-' + name).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.classList.add('bg-white'); });
+      btn.classList.add('active');
+      btn.classList.remove('bg-white');
+    }
+
+    async function refreshAll() {
+      const { community, mentorship } = baseUrls();
+      try {
+        const [cOv, threads, groups, resources, reports] = await Promise.all([
+          api(`${community}/api/community/admin/overview`),
+          api(`${community}/api/community/admin/threads`),
+          api(`${community}/api/community/admin/groups`),
+          api(`${community}/api/community/admin/resources`),
+          api(`${community}/api/community/admin/reports`)
+        ]);
+        state.threads = threads; state.groups = groups; state.resources = resources; state.reports = reports;
+        document.getElementById('kpiThreads').textContent = cOv.threadsCount;
+        document.getElementById('kpiComments').textContent = cOv.commentsCount;
+        document.getElementById('kpiGroups').textContent = cOv.groupsCount;
+        document.getElementById('kpiResources').textContent = cOv.resourcesCount;
+        document.getElementById('kpiReports').textContent = cOv.pendingReportsCount;
+        renderCommunity();
+      } catch (e) {
+        showBanner('[Community Admin] ' + e.message, false);
+      }
+
+      try {
+        const [mOv, mentors, slots, sessions] = await Promise.all([
+          api(`${mentorship}/api/mentorship/admin/overview`),
+          api(`${mentorship}/api/mentorship/admin/mentors`),
+          api(`${mentorship}/api/mentorship/admin/slots`),
+          api(`${mentorship}/api/mentorship/admin/sessions`)
+        ]);
+        state.mentors = mentors; state.slots = slots; state.sessions = sessions;
+        document.getElementById('kpiMentors').textContent = mOv.verifiedMentors;
+        document.getElementById('kpiSlots').textContent = mOv.openSlots;
+        document.getElementById('kpiSessions').textContent = mOv.completedSessions;
+        renderMentorship();
+      } catch (e) {
+        showBanner('[Mentorship Admin] ' + e.message, false);
+      }
+    }
+
+    function renderCommunity() {
+      document.getElementById('threadsTable').innerHTML = state.threads.map(t => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-semibold">${t.title} ${t.resolved ? '<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Résolu</span>' : ''}</div>
+            <div class="text-xs text-slate-500">Auteur: ${t.authorName} · Tags: ${(t.tags || []).join(', ')} · Votes: ${t.upvotesCount}</div>
+          </div>
+          <div class="flex gap-2 text-xs">
+            <button onclick="editThread('${t.id}')" class="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50">Modifier</button>
+            <button onclick="deleteThread('${t.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white">Supprimer</button>
+          </div>
+        </div>
+      `).join('') || '<p class="text-slate-400 text-xs">Aucun fil.</p>';
+
+      document.getElementById('groupsTable').innerHTML = state.groups.map(g => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-semibold">${g.name} <span class="text-xs text-slate-400">(${g.topicTag || 'Général'})</span></div>
+            <div class="text-xs text-slate-500">${g.description} · Membres: ${g.membersCount} · Mentors certifiés: ${(g.certifiedMentorIds || []).length}</div>
+          </div>
+          <div class="flex gap-2 text-xs">
+            <button onclick="editGroup('${g.id}')" class="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50">Modifier</button>
+            <button onclick="deleteGroup('${g.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white">Supprimer</button>
+          </div>
+        </div>
+      `).join('') || '<p class="text-slate-400 text-xs">Aucun groupe.</p>';
+
+      document.getElementById('resourcesTable').innerHTML = state.resources.map(r => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-semibold">${r.title} <span class="text-xs px-2 py-0.5 rounded bg-slate-100">${r.resourceType}</span></div>
+            <div class="text-xs text-slate-500">Groupe: ${r.groupId} · Par ${r.authorName} · Likes: ${r.likesCount}</div>
+          </div>
+          <div class="flex gap-2 text-xs">
+            <button onclick="editResource('${r.id}')" class="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50">Modifier</button>
+            <button onclick="deleteResource('${r.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white">Supprimer</button>
+          </div>
+        </div>
+      `).join('') || '<p class="text-slate-400 text-xs">Aucune ressource.</p>';
+
+      document.getElementById('reportsTable').innerHTML = state.reports.map(r => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-semibold">[${r.targetType}] ${r.reason} <span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${r.status}</span></div>
+            <div class="text-xs text-slate-500">Cible: ${r.targetUserId} · Contenu: ${r.targetContentId}</div>
+          </div>
+          <div class="flex gap-1.5 text-xs">
+            <button onclick="setReportStatus('${r.reportId}', 'REVIEWED')" class="px-2 py-1 rounded bg-emerald-600 text-white">Valider</button>
+            <button onclick="setReportStatus('${r.reportId}', 'DISMISSED')" class="px-2 py-1 rounded bg-slate-600 text-white">Rejeter</button>
+            <button onclick="deleteReport('${r.reportId}')" class="px-2 py-1 rounded bg-rose-600 text-white">Suppr.</button>
+          </div>
+        </div>
+      `).join('') || '<p class="text-slate-400 text-xs">Aucun signalement d\'abus.</p>';
+    }
+
+    function renderMentorship() {
+      document.getElementById('mentorsTable').innerHTML = state.mentors.map(m => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-semibold">${m.displayName} <span class="text-xs px-2 py-0.5 rounded-full ${m.status === 'VERIFIED' ? 'bg-emerald-100 text-emerald-700' : m.status === 'SUSPENDED' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${m.status}</span></div>
+            <div class="text-xs text-slate-500">${(m.specialties || []).join(', ')} · Note: ${m.averageRating}/5 · Score: ${m.communityReputationScore}</div>
+          </div>
+          <div class="flex gap-1.5 text-xs">
+            <button onclick="mentorAction('${m.userId}', 'verify')" class="px-2 py-1 rounded bg-emerald-600 text-white">Vérifier</button>
+            <button onclick="mentorAction('${m.userId}', 'suspend')" class="px-2 py-1 rounded bg-amber-600 text-white">Suspendre</button>
+            <button onclick="editMentor('${m.userId}')" class="px-2 py-1 rounded border border-slate-300">Modifier</button>
+            <button onclick="deleteMentor('${m.userId}')" class="px-2 py-1 rounded bg-rose-600 text-white">Suppr.</button>
+          </div>
+        </div>
+      `).join('') || '<p class="text-slate-400 text-xs">Aucun mentor.</p>';
+
+      document.getElementById('slotsTable').innerHTML = state.slots.map(s => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-semibold">${s.topic}</div>
+            <div class="text-xs text-slate-500">Mentor: ${s.mentorUserId.slice(0,8)}... · Statut: <b>${s.status}</b></div>
+          </div>
+          <div class="flex gap-1.5 text-xs">
+            <button onclick="editSlot('${s.id}')" class="px-2 py-1 rounded border border-slate-300">Modifier</button>
+            <button onclick="deleteSlot('${s.id}')" class="px-2 py-1 rounded bg-rose-600 text-white">Suppr.</button>
+          </div>
+        </div>
+      `).join('') || '<p class="text-slate-400 text-xs">Aucun créneau.</p>';
+
+      document.getElementById('sessionsTable').innerHTML = state.sessions.map(s => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-semibold">${s.topic}</div>
+            <div class="text-xs text-slate-500">${s.mentorName} ↔ ${s.menteeName} · <b>${s.status}</b> ${s.rating ? '· ⭐' + s.rating : ''}</div>
+          </div>
+          <div class="flex gap-1.5 text-xs">
+            <button onclick="editSession('${s.id}')" class="px-2 py-1 rounded border border-slate-300">Modifier</button>
+            <button onclick="deleteSession('${s.id}')" class="px-2 py-1 rounded bg-rose-600 text-white">Suppr.</button>
+          </div>
+        </div>
+      `).join('') || '<p class="text-slate-400 text-xs">Aucune session.</p>';
+    }
+
+    // ---- CRUD Actions Community ----
+    async function openCreateThread() {
+      const title = prompt('Titre du fil :'); if (!title) return;
+      const contentMarkdown = prompt('Contenu Markdown :') || 'Contenu créé depuis le backoffice admin.';
+      await runAction(() => api(`${baseUrls().community}/api/community/admin/threads`, {
+        method: 'POST', body: JSON.stringify({ targetType: 'GENERAL', title, contentMarkdown, tags: ['Admin'] })
+      }), 'Fil créé.');
+    }
+    async function editThread(id) {
+      const t = state.threads.find(x => x.id === id);
+      const title = prompt('Nouveau titre :', t.title); if (!title) return;
+      const contentMarkdown = prompt('Nouveau contenu :', t.contentMarkdown); if (!contentMarkdown) return;
+      await runAction(() => api(`${baseUrls().community}/api/community/admin/threads/${id}`, {
+        method: 'PUT', body: JSON.stringify({ title, contentMarkdown, targetType: t.targetType, targetId: t.targetId, tags: t.tags, resolved: t.resolved })
+      }), 'Fil modifié.');
+    }
+    async function deleteThread(id) {
+      if (!confirm('Supprimer ce fil et ses commentaires ?')) return;
+      await runAction(() => api(`${baseUrls().community}/api/community/admin/threads/${id}`, { method: 'DELETE' }), 'Fil supprimé.');
+    }
+
+    async function openCreateGroup() {
+      const name = prompt('Nom du groupe :'); if (!name) return;
+      const description = prompt('Description :') || 'Groupe officiel SkillQuest';
+      const topicTag = prompt('Tag thématique :', 'Spring') || 'Spring';
+      await runAction(() => api(`${baseUrls().community}/api/community/admin/groups`, {
+        method: 'POST', body: JSON.stringify({ name, description, topicTag, isPrivate: false })
+      }), 'Groupe créé.');
+    }
+    async function editGroup(id) {
+      const g = state.groups.find(x => x.id === id);
+      const name = prompt('Nouveau nom :', g.name); if (!name) return;
+      const description = prompt('Nouvelle description :', g.description); if (!description) return;
+      await runAction(() => api(`${baseUrls().community}/api/community/admin/groups/${id}`, {
+        method: 'PUT', body: JSON.stringify({ name, description, topicTag: g.topicTag, courseId: g.courseId, eventId: g.eventId, isPrivate: g.isPrivate })
+      }), 'Groupe modifié.');
+    }
+    async function deleteGroup(id) {
+      if (!confirm('Supprimer ce groupe et ses ressources ?')) return;
+      await runAction(() => api(`${baseUrls().community}/api/community/admin/groups/${id}`, { method: 'DELETE' }), 'Groupe supprimé.');
+    }
+
+    async function openCreateResource() {
+      const defaultGroup = state.groups[0]?.id || 'grp_demo_1';
+      const groupId = prompt('ID du groupe :', defaultGroup); if (!groupId) return;
+      const title = prompt('Titre de la ressource :'); if (!title) return;
+      const contentOrUrl = prompt('Contenu ou URL :') || 'https://spring.io';
+      await runAction(() => api(`${baseUrls().community}/api/community/admin/groups/${groupId}/resources`, {
+        method: 'POST', body: JSON.stringify({ title, resourceType: 'SUMMARY', contentOrUrl, tags: ['Admin'] })
+      }), 'Ressource créée.');
+    }
+    async function editResource(id) {
+      const r = state.resources.find(x => x.id === id);
+      const title = prompt('Nouveau titre :', r.title); if (!title) return;
+      const contentOrUrl = prompt('Nouveau contenu/URL :', r.contentOrUrl); if (!contentOrUrl) return;
+      await runAction(() => api(`${baseUrls().community}/api/community/admin/resources/${id}`, {
+        method: 'PUT', body: JSON.stringify({ title, resourceType: r.resourceType, contentOrUrl, tags: r.tags })
+      }), 'Ressource modifiée.');
+    }
+    async function deleteResource(id) {
+      if (!confirm('Supprimer cette ressource ?')) return;
+      await runAction(() => api(`${baseUrls().community}/api/community/admin/resources/${id}`, { method: 'DELETE' }), 'Ressource supprimée.');
+    }
+
+    async function setReportStatus(id, status) {
+      await runAction(() => api(`${baseUrls().community}/api/community/admin/reports/${id}/status`, {
+        method: 'PATCH', body: JSON.stringify({ status })
+      }), `Signalement passé en ${status}.`);
+    }
+    async function deleteReport(id) {
+      if (!confirm('Supprimer ce signalement ?')) return;
+      await runAction(() => api(`${baseUrls().community}/api/community/admin/reports/${id}`, { method: 'DELETE' }), 'Signalement supprimé.');
+    }
+
+    // ---- CRUD Actions Mentorship ----
+    async function openCreateMentor() {
+      const userId = prompt('User ID :', 'mentor-' + Math.floor(Math.random() * 10000)); if (!userId) return;
+      const displayName = prompt('Nom complet :', 'Nouveau Mentor'); if (!displayName) return;
+      const bio = prompt('Biographie :', 'Mentor technique SkillQuest'); if (!bio) return;
+      const spec = prompt('Spécialités (virgules) :', 'Spring Boot, Microservices') || 'Spring Boot';
+      await runAction(() => api(`${baseUrls().mentorship}/api/mentorship/admin/mentors`, {
+        method: 'POST', body: JSON.stringify({ userId, displayName, bio, specialties: spec.split(',').map(s => s.trim()), status: 'VERIFIED', available: true })
+      }), 'Mentor créé et vérifié.');
+    }
+    async function editMentor(userId) {
+      const m = state.mentors.find(x => x.userId === userId);
+      const displayName = prompt('Nom :', m.displayName); if (!displayName) return;
+      const bio = prompt('Bio :', m.bio); if (!bio) return;
+      const spec = prompt('Spécialités :', (m.specialties || []).join(', ')); if (!spec) return;
+      await runAction(() => api(`${baseUrls().mentorship}/api/mentorship/admin/mentors/${userId}`, {
+        method: 'PUT', body: JSON.stringify({ displayName, bio, specialties: spec.split(',').map(s => s.trim()), status: m.status, available: m.available })
+      }), 'Mentor modifié.');
+    }
+    async function mentorAction(userId, action) {
+      await runAction(() => api(`${baseUrls().mentorship}/api/mentorship/admin/mentors/${userId}/${action}`, { method: 'PATCH' }), `Action ${action} appliquée.`);
+    }
+    async function deleteMentor(userId) {
+      if (!confirm('Supprimer ce profil mentor ?')) return;
+      await runAction(() => api(`${baseUrls().mentorship}/api/mentorship/admin/mentors/${userId}`, { method: 'DELETE' }), 'Mentor supprimé.');
+    }
+
+    async function openCreateSlot() {
+      const defaultMentor = state.mentors.find(m => m.status === 'VERIFIED')?.userId || '';
+      const userId = prompt('User ID du mentor VERIFIED :', defaultMentor); if (!userId) return;
+      const topic = prompt('Sujet du créneau :', 'Coaching Architecture Microservices'); if (!topic) return;
+      const start = new Date(Date.now() + 86400000).toISOString();
+      const end = new Date(Date.now() + 90000000).toISOString();
+      await runAction(() => api(`${baseUrls().mentorship}/api/mentorship/admin/mentors/${userId}/slots`, {
+        method: 'POST', body: JSON.stringify({ topic, startTime: start, endTime: end })
+      }), 'Créneau créé.');
+    }
+    async function editSlot(id) {
+      const s = state.slots.find(x => x.id === id);
+      const topic = prompt('Nouveau sujet :', s.topic); if (!topic) return;
+      await runAction(() => api(`${baseUrls().mentorship}/api/mentorship/admin/slots/${id}`, {
+        method: 'PUT', body: JSON.stringify({ topic, startTime: s.startTime, endTime: s.endTime, status: s.status })
+      }), 'Créneau modifié.');
+    }
+    async function deleteSlot(id) {
+      if (!confirm('Supprimer ce créneau ?')) return;
+      await runAction(() => api(`${baseUrls().mentorship}/api/mentorship/admin/slots/${id}`, { method: 'DELETE' }), 'Créneau supprimé.');
+    }
+
+    async function editSession(id) {
+      const s = state.sessions.find(x => x.id === id);
+      const topic = prompt('Sujet de la session :', s.topic); if (!topic) return;
+      const summaryMarkdown = prompt('Résumé :', s.summaryMarkdown || '');
+      await runAction(() => api(`${baseUrls().mentorship}/api/mentorship/admin/sessions/${id}`, {
+        method: 'PUT', body: JSON.stringify({ topic, meetingLink: s.meetingLink, status: s.status, rating: s.rating, feedback: s.feedback, summaryMarkdown })
+      }), 'Session modifiée.');
+    }
+    async function deleteSession(id) {
+      if (!confirm('Supprimer cette session ?')) return;
+      await runAction(() => api(`${baseUrls().mentorship}/api/mentorship/admin/sessions/${id}`, { method: 'DELETE' }), 'Session supprimée.');
+    }
+
+    async function runAction(fn, okMsg) {
+      try {
+        await fn();
+        showBanner(okMsg, true);
+        refreshAll();
+      } catch (e) {
+        showBanner(e.message, false);
+      }
+    }
+
+    document.getElementById('apiMode').value = localStorage.getItem('sq_admin_mode') || (location.port === '8080' ? 'gateway' : 'direct');
+    document.getElementById('manualToken').value = jwtToken;
+    updateAuthBadge();
+    refreshAll();
+  </script>
+</body>
+</html>

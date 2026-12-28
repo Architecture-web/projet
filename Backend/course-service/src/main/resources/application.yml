@@ -1,0 +1,60 @@
+server:
+  port: ${PORT:8082}
+
+spring:
+  application:
+    name: course-service
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/skillquest_courses}
+      # cree les index uniques (slug ; apprenant + cours)
+      auto-index-creation: true
+  rabbitmq:
+    addresses: ${RABBITMQ_URI:amqp://guest:guest@localhost:5672}
+    connection-timeout: 2s
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2.0
+
+course:
+  auth-service:
+    base-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+    connect-timeout: 2s
+    read-timeout: 5s
+    # Cle des appels entre services, la meme que dans auth-service
+    internal-key: ${INTERNAL_API_KEY:skillquest-dev-internal-key}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:8081,http://localhost:3000,http://localhost:5500,http://127.0.0.1:5500}
+  security:
+    # Meme secret que auth-service (app.jwt.secret) : les JWT sont signes en HS512. A changer en production.
+    jwt-secret: ${JWT_SECRET:skillquest_super_secret_jwt_key_2026_at_least_256_bits_long_and_robust_security}
+  messaging:
+    exchange: skillquest.events
+    dead-letter-queue: course.dead-letter.queue
+    code-solution-queue: course.code_passed.queue
+    code-solution-routing-key: code.solution.passed
+    # Cle attendue par gamification-service (gamification.messaging.course-completed-routing-key)
+    course-completed-routing-key: course.completed
+    exercise-created-routing-key: course.exercise.created
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

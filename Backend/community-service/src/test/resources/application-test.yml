@@ -1,0 +1,14 @@
+spring:
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+
+eureka:
+  client:
+    enabled: false
+
+community:
+  security:
+    require-auth: false
+    require-admin-auth: true

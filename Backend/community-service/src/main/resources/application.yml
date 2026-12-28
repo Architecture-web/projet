@@ -1,0 +1,75 @@
+server:
+  port: ${PORT:8086}
+
+spring:
+  application:
+    name: community-service
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://root:rootpassword@localhost:27017/skillquest_community?authSource=admin}
+  rabbitmq:
+    addresses: ${RABBITMQ_URI:amqp://guest:guest@localhost:5672}
+    connection-timeout: 3s
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2.0
+
+community:
+  auth-service:
+    base-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+    connect-timeout: 2s
+    read-timeout: 4s
+  gamification-service:
+    base-url: ${GAMIFICATION_SERVICE_URL:http://localhost:8084}
+    connect-timeout: 2s
+    read-timeout: 4s
+  mentorship-service:
+    base-url: ${MENTORSHIP_SERVICE_URL:http://localhost:8089}
+    connect-timeout: 2s
+    read-timeout: 4s
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:8080,http://localhost:8081,http://localhost:8089,http://localhost:3000,http://localhost:5173}
+  security:
+    jwt-secret: ${JWT_SECRET:skillquest_super_secret_jwt_key_2026_at_least_256_bits_long_and_robust_security}
+    require-auth: ${REQUIRE_AUTH:false}
+    require-admin-auth: ${REQUIRE_ADMIN_AUTH:true}
+    internal-api-key: ${INTERNAL_API_KEY:skillquest-dev-internal-key}
+  messaging:
+    exchange: skillquest.events
+    dead-letter-exchange: skillquest.events.dlx
+    dead-letter-queue: community.dead-letter.queue
+    abuse-reported-routing-key: community.user.reported
+    comment-upvoted-routing-key: community.comment.upvoted
+    solution-accepted-routing-key: community.solution.accepted
+    resource-shared-routing-key: community.resource.shared
+    badge-unlocked-queue: community.badge-unlocked.queue
+    badge-unlocked-routing-key: gamification.badge.unlocked
+    mentor-verified-queue: community.mentor-verified.queue
+    mentor-verified-routing-key: mentorship.mentor.verified
+    session-completed-queue: community.session-completed.queue
+    session-completed-routing-key: mentorship.session.completed
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+
+springdoc:
+  paths-to-match: /api/community/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

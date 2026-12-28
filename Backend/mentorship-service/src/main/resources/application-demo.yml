@@ -1,0 +1,26 @@
+# Profil démo autonome avec base H2 en mémoire (sans PostgreSQL/RabbitMQ/Eureka)
+spring:
+  datasource:
+    url: jdbc:h2:mem:skillquest_mentorship;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+
+eureka:
+  client:
+    enabled: false
+
+management:
+  health:
+    rabbit:
+      enabled: false
+
+mentorship:
+  security:
+    require-admin-auth: false

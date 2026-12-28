@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Communauté &amp; Entraide — SkillQuest</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Inter"', 'system-ui', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'monospace']
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+    }
+    .subtle-grid {
+      background-size: 32px 32px;
+      background-image:
+        linear-gradient(to right, rgba(15, 23, 42, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.025) 1px, transparent 1px);
+    }
+    .card-clean {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .card-clean:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 10px 25px -6px rgba(15, 23, 42, 0.06);
+    }
+    dialog::backdrop {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+    }
+    .nav-tab.active {
+      color: #0f172a;
+      font-weight: 600;
+      border-bottom: 2px solid #2563eb;
+    }
+  </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col subtle-grid">
+
+  <!-- TOP NAVBAR (Alignée sur le design SkillQuest) -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <a href="/" class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold shadow-sm">
+            <i data-lucide="terminal" class="w-4 h-4"></i>
+          </div>
+          <span class="text-base font-bold text-slate-900">SkillQuest</span>
+        </a>
+        <span class="text-slate-300">/</span>
+        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-mono">
+          COMMUNAUTÉ
+        </span>
+      </div>
+
+      <nav class="hidden md:flex items-center space-x-6 h-16 text-sm font-medium text-slate-500">
+        <button onclick="switchView('forum', this)" class="nav-tab active h-full flex items-center space-x-1.5 hover:text-slate-900 transition-colors">
+          <i data-lucide="message-square" class="w-4 h-4"></i>
+          <span>Forum d'entraide</span>
+        </button>
+        <button onclick="switchView('groups', this)" class="nav-tab h-full flex items-center space-x-1.5 hover:text-slate-900 transition-colors">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span>Groupes d'étude</span>
+        </button>
+        <button onclick="switchView('resources', this)" class="nav-tab h-full flex items-center space-x-1.5 hover:text-slate-900 transition-colors">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span>Ressources</span>
+        </button>
+        <button onclick="switchView('moderation', this)" class="nav-tab h-full flex items-center space-x-1.5 hover:text-slate-900 transition-colors">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i>
+          <span>Modération &amp; Flux</span>
+        </button>
+      </nav>
+
+      <div class="flex items-center space-x-2.5">
+        <div class="flex items-center space-x-2 py-1 pl-2 pr-3 rounded-full bg-slate-100 border border-slate-200">
+          <img id="headerAvatar" src="https://api.dicebear.com/9.x/initials/svg?seed=Sarah" alt="Avatar" class="w-6 h-6 rounded-full bg-white object-cover" />
+          <select id="activeUser" onchange="onUserChanged()" class="bg-transparent text-xs font-semibold text-slate-900 focus:outline-none cursor-pointer">
+            <option value="9823f4a1-7c2a-4a61-b952-000000000001">Sarah Benali</option>
+            <option value="1029ab42-1111-2222-3333-000000000002">Anas Étudiant</option>
+          </select>
+        </div>
+        <a href="/admin.html" class="hidden sm:inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">
+          <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+          <span>Backoffice</span>
+        </a>
+        <a href="http://localhost:8089/" target="_blank" class="hidden sm:inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors">
+          <span>Mentorat</span>
+        </a>
+        <a href="/swagger-ui.html" target="_blank" title="Documentation API OpenAPI" class="hidden sm:inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors">
+          <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+          <span>API</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Mobile nav -->
+    <div class="md:hidden border-t border-slate-100 px-3 py-2 flex items-center justify-around text-xs font-medium text-slate-600 bg-white">
+      <button onclick="switchView('forum')" class="px-2 py-1 rounded hover:bg-slate-100">Forum</button>
+      <button onclick="switchView('groups')" class="px-2 py-1 rounded hover:bg-slate-100">Groupes</button>
+      <button onclick="switchView('resources')" class="px-2 py-1 rounded hover:bg-slate-100">Ressources</button>
+      <button onclick="switchView('moderation')" class="px-2 py-1 rounded hover:bg-slate-100">Modération</button>
+    </div>
+  </header>
+
+  <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 py-7 w-full space-y-7">
+
+    <!-- HERO BANNER -->
+    <section class="bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+      <div class="max-w-2xl">
+        <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 text-slate-200 text-xs font-mono mb-3 border border-white/10">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="authConnectionPill">Service Communauté en ligne • Profil connecté via Auth Service</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          Espace Communautaire &amp; Groupes d'Entraide
+        </h1>
+        <p class="text-slate-300 text-sm mt-2 leading-relaxed">
+          Posez vos questions sur les cours et webinaires, rejoignez des groupes d'étude animés par des mentors certifiés et partagez vos fiches de révision.
+        </p>
+        <div class="flex flex-wrap items-center gap-3 mt-5">
+          <button onclick="openModal('modalThread')" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition-all shadow-sm flex items-center space-x-2">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Poser une question</span>
+          </button>
+          <button onclick="openModal('modalGroup')" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-lg text-xs font-semibold transition-all flex items-center space-x-2">
+            <i data-lucide="users" class="w-4 h-4"></i>
+            <span>Créer un groupe d'étude</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-3 gap-3 w-full lg:w-auto">
+        <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-xl p-3.5 text-center min-w-[95px]">
+          <div id="kpiThreads" class="text-2xl font-extrabold text-white">0</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">Questions</div>
+        </div>
+        <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-xl p-3.5 text-center min-w-[95px]">
+          <div id="kpiGroups" class="text-2xl font-extrabold text-blue-300">0</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">Groupes</div>
+        </div>
+        <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-xl p-3.5 text-center min-w-[95px]">
+          <div id="kpiResources" class="text-2xl font-extrabold text-emerald-300">0</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">Fiches</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: FORUM Q&A -->
+    <section id="view-forum" class="space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2" id="tagFilters">
+          <button onclick="filterByTag('')" class="tag-chip px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white">Tous</button>
+          <button onclick="filterByTag('Spring')" class="tag-chip px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">Spring</button>
+          <button onclick="filterByTag('RabbitMQ')" class="tag-chip px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">RabbitMQ</button>
+          <button onclick="filterByTag('MongoDB')" class="tag-chip px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">MongoDB</button>
+          <button onclick="filterByTag('Architecture')" class="tag-chip px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">Architecture</button>
+        </div>
+        <div class="relative w-full sm:w-64">
+          <input id="searchForumInput" oninput="renderThreadsList()" type="text" placeholder="Rechercher une question..." class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500" />
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5"></i>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Liste des discussions -->
+        <div id="threadsContainer" class="lg:col-span-5 space-y-3"></div>
+
+        <!-- Détail de la discussion sélectionnée -->
+        <div id="threadDetailPanel" class="lg:col-span-7 card-clean p-6">
+          <div class="text-center py-12 text-slate-400 text-sm">
+            Sélectionnez une question pour afficher les réponses et participer à la discussion.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: GROUPES D'ÉTUDE -->
+    <section id="view-groups" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Groupes d'étude actifs</h2>
+          <p class="text-xs text-slate-500">Rejoignez un cercle thématique pour collaborer et accéder aux fiches partagées par les mentors certifiés.</p>
+        </div>
+        <button onclick="openModal('modalGroup')" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold flex items-center space-x-1.5">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>Nouveau groupe</span>
+        </button>
+      </div>
+      <div id="groupsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- VIEW 3: RESSOURCES PARTAGÉES -->
+    <section id="view-resources" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 flex-wrap">
+          <h2 class="text-lg font-bold text-slate-900">Ressources &amp; Fiches</h2>
+          <select id="resourceGroupSelect" onchange="loadResourcesForSelectedGroup()" class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500"></select>
+        </div>
+        <button onclick="openModal('modalResource')" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold flex items-center space-x-1.5">
+          <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+          <span>Partager une ressource</span>
+        </button>
+      </div>
+      <div id="resourcesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- VIEW 4: MODÉRATION & FLUX INTER-SERVICES -->
+    <section id="view-moderation" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="card-clean p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Modération &amp; Signalements</h2>
+            <p class="text-xs text-slate-500">Les signalements sont transmis au service Auth &amp; Identity via RabbitMQ.</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold">Confiance &amp; Sécurité</span>
+        </div>
+
+        <form onsubmit="submitAbuseReport(event)" class="space-y-3 pt-2">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Type de contenu</label>
+              <select id="repType" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg">
+                <option value="THREAD">Question (Forum)</option>
+                <option value="COMMENT">Réponse / Commentaire</option>
+                <option value="RESOURCE">Ressource partagée</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Référence contenu</label>
+              <input id="repContentId" value="thr_demo_1" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg font-mono" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Identifiant utilisateur signalé</label>
+            <input id="repTargetUser" value="bad-user-01" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Motif du signalement</label>
+            <input id="repReason" value="Spam ou contenu hors sujet" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <button type="submit" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-semibold">
+            Signaler ce contenu
+          </button>
+        </form>
+
+        <div class="pt-3 border-t border-slate-100">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Historique récent</h3>
+          <div id="reportsList" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="card-clean p-6 space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Activité Temps Réel (Inter-services)</h2>
+            <p class="text-xs text-slate-500">Visualisation des appels synchrones REST et événements asynchrones RabbitMQ.</p>
+          </div>
+          <button onclick="simulateBadgeUnlocked()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold flex items-center space-x-1.5">
+            <i data-lucide="award" class="w-3.5 h-3.5"></i>
+            <span>Simuler Badge débloqué</span>
+          </button>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
+          <div><span class="font-semibold text-slate-900">Synchrone REST :</span> enrichissement automatique du nom &amp; avatar via <code class="font-mono text-blue-700">auth-service</code></div>
+          <div><span class="font-semibold text-slate-900">Asynchrone Publié :</span> <code class="font-mono text-amber-700">UserReportedAbuseEvent</code>, <code class="font-mono text-blue-700">HelpfulCommentVotedEvent</code>, <code class="font-mono text-emerald-700">GroupResourceSharedEvent</code></div>
+          <div><span class="font-semibold text-slate-900">Asynchrone Consommé :</span> <code class="font-mono text-purple-700">BadgeUnlockedEvent</code> (promotion automatique en Mentor Certifié)</div>
+        </div>
+
+        <div id="activityFeed" class="space-y-2 max-h-80 overflow-y-auto"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: NOUVELLE QUESTION -->
+  <dialog id="modalThread" class="rounded-2xl p-0 w-full max-w-lg shadow-2xl border border-slate-200">
+    <form onsubmit="submitNewThread(event)" class="p-6 bg-white space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Poser une question à la communauté</h3>
+        <button type="button" onclick="closeModal('modalThread')" class="text-slate-400 hover:text-slate-700">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Contexte</label>
+          <select id="mThreadType" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg">
+            <option value="COURSE">Cours</option>
+            <option value="EVENT">Webinaire</option>
+            <option value="GENERAL">Général</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Cours / Webinaire</label>
+          <input id="mThreadTarget" value="crs_spring_01" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Titre</label>
+        <input id="mThreadTitle" required placeholder="Ex: Comment configurer Eureka entre deux services ?" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Détails</label>
+        <textarea id="mThreadContent" required rows="4" placeholder="Décrivez votre question ou problème..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Tags (séparés par des virgules)</label>
+        <input id="mThreadTags" value="Spring, Architecture" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('modalThread')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Annuler</button>
+        <button type="submit" class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg">Publier</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: NOUVEAU GROUPE -->
+  <dialog id="modalGroup" class="rounded-2xl p-0 w-full max-w-lg shadow-2xl border border-slate-200">
+    <form onsubmit="submitNewGroup(event)" class="p-6 bg-white space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Créer un groupe d'étude</h3>
+        <button type="button" onclick="closeModal('modalGroup')" class="text-slate-400 hover:text-slate-700">&times;</button>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Nom du groupe</label>
+        <input id="mGroupName" required placeholder="Ex: Entraide Java & Spring Boot" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+        <textarea id="mGroupDesc" required rows="3" placeholder="Objectif du groupe et thèmes abordés..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"></textarea>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Thème principal</label>
+          <input id="mGroupTag" value="Spring" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Cours associé</label>
+          <input id="mGroupCourse" value="crs_spring_01" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('modalGroup')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Annuler</button>
+        <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-lg">Créer le groupe</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: NOUVELLE RESSOURCE -->
+  <dialog id="modalResource" class="rounded-2xl p-0 w-full max-w-lg shadow-2xl border border-slate-200">
+    <form onsubmit="submitNewResource(event)" class="p-6 bg-white space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Partager une fiche ou ressource</h3>
+        <button type="button" onclick="closeModal('modalResource')" class="text-slate-400 hover:text-slate-700">&times;</button>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Titre</label>
+        <input id="mResTitle" required placeholder="Ex: Mémo commandes Docker & RabbitMQ" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Type</label>
+        <select id="mResType" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg">
+          <option value="NOTE">Note de révision</option>
+          <option value="SUMMARY">Résumé de cours</option>
+          <option value="LINK">Lien utile</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Contenu ou URL</label>
+        <textarea id="mResContent" required rows="3" placeholder="Écrivez votre résumé ou collez un lien..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('modalResource')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Annuler</button>
+        <button type="submit" class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg">Partager</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700"></div>
+
+  <script>
+    const USER_META = {
+      "9823f4a1-7c2a-4a61-b952-000000000001": { name: "Sarah Benali", avatar: "https://api.dicebear.com/9.x/initials/svg?seed=Sarah" },
+      "1029ab42-1111-2222-3333-000000000002": { name: "Anas Étudiant", avatar: "https://api.dicebear.com/9.x/initials/svg?seed=Anas" }
+    };
+
+    let allThreads = [];
+    let allGroups = [];
+    let activeTag = "";
+    let selectedThreadId = null;
+    let replyParentCommentId = null;
+    let currentCommentsById = {};
+    let activityLog = [];
+
+    function refreshIcons() {
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function currentUserId() {
+      return document.getElementById("activeUser").value;
+    }
+
+    function onUserChanged() {
+      const uid = currentUserId();
+      const meta = USER_META[uid] || { name: "Étudiant", avatar: "https://api.dicebear.com/9.x/initials/svg?seed=User" };
+      document.getElementById("headerAvatar").src = meta.avatar;
+      renderGroups();
+      if (selectedThreadId) openThread(selectedThreadId);
+    }
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.className = "fixed bottom-5 right-5 z-50 max-w-sm text-xs font-medium px-4 py-3 rounded-xl shadow-xl border " +
+        (isError ? "bg-red-700 text-white border-red-500" : "bg-slate-900 text-white border-slate-700");
+      t.classList.remove("hidden");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add("hidden"), 3500);
+    }
+
+    function logActivity(kind, text) {
+      activityLog.unshift({ kind, text, time: new Date().toLocaleTimeString("fr-FR") });
+      if (activityLog.length > 20) activityLog.pop();
+      renderActivityFeed();
+    }
+
+    function openModal(id) { document.getElementById(id).showModal(); }
+    function closeModal(id) { document.getElementById(id).close(); }
+
+    function switchView(name, btn) {
+      ["forum", "groups", "resources", "moderation"].forEach(v => {
+        document.getElementById("view-" + v).classList.toggle("hidden", v !== name);
+      });
+      if (btn) {
+        document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+      if (name === "resources") loadResourcesForSelectedGroup();
+      if (name === "moderation") loadReports();
+      refreshIcons();
+    }
+
+    async function api(path, options = {}) {
+      const headers = Object.assign({
+        "Content-Type": "application/json",
+        "X-User-Id": currentUserId()
+      }, options.headers || {});
+      const res = await fetch(path, { ...options, headers });
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!res.ok) throw new Error(data?.message || ("Erreur HTTP " + res.status));
+      return data;
+    }
+
+    async function loadThreads() {
+      const url = activeTag ? `/api/community/threads?tag=${encodeURIComponent(activeTag)}` : "/api/community/threads";
+      allThreads = await api(url, { method: "GET" });
+      document.getElementById("kpiThreads").textContent = allThreads.length;
+      if (allThreads.some(t => t.enrichedFromAuthService)) {
+        document.getElementById("authConnectionPill").textContent = "Connecté en direct à Auth Service • Enrichissement actif";
+      }
+      renderThreadsList();
+      if (!selectedThreadId && allThreads.length > 0) {
+        await openThread(allThreads[0].id);
+      } else if (selectedThreadId) {
+        await openThread(selectedThreadId);
+      }
+    }
+
+    function filterByTag(tag) {
+      activeTag = tag;
+      document.querySelectorAll(".tag-chip").forEach(btn => {
+        const match = (btn.textContent.trim() === "Tous" && tag === "") || btn.textContent.trim() === tag;
+        btn.className = match
+          ? "tag-chip px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white"
+          : "tag-chip px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50";
+      });
+      loadThreads();
+    }
+
+    function renderThreadsList() {
+      const q = (document.getElementById("searchForumInput").value || "").toLowerCase();
+      const filtered = allThreads.filter(t =>
+        !q || t.title.toLowerCase().includes(q) || (t.contentMarkdown || "").toLowerCase().includes(q)
+      );
+      const root = document.getElementById("threadsContainer");
+      if (!filtered.length) {
+        root.innerHTML = `<div class="card-clean p-6 text-center text-xs text-slate-400">Aucune discussion trouvée.</div>`;
+        return;
+      }
+      root.innerHTML = filtered.map(t => {
+        const isSel = t.id === selectedThreadId;
+        return `
+          <div onclick="openThread('${t.id}')" class="card-clean p-4 cursor-pointer ${isSel ? "ring-2 ring-blue-500 border-blue-500" : ""}">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(t.title)}</h3>
+              ${t.resolved ? `<span class="shrink-0 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">Résolu</span>` : ""}
+            </div>
+            <p class="text-xs text-slate-500 mt-1.5 line-clamp-2">${escapeHtml(t.contentMarkdown)}</p>
+            <div class="flex flex-wrap items-center gap-1.5 mt-3">
+              ${(t.tags || []).map(tag => `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-medium">${escapeHtml(tag)}</span>`).join("")}
+            </div>
+            <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500">
+              <span class="font-medium text-slate-700">${escapeHtml(t.authorName)}</span>
+              <div class="flex items-center space-x-3">
+                <span>▲ ${t.upvotesCount}</span>
+                <span>💬 ${t.repliesCount}</span>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+      refreshIcons();
+    }
+
+    async function openThread(id) {
+      selectedThreadId = id;
+      replyParentCommentId = null;
+      renderThreadsList();
+      const d = await api(`/api/community/threads/${id}`, { method: "GET" });
+      const t = d.thread;
+      currentCommentsById = Object.fromEntries((d.comments || []).map(c => [c.id, c]));
+      logActivity("REST", `Profil de "${t.authorName}" vérifié auprès de auth-service (${t.enrichedFromAuthService ? "en ligne" : "repli local"})`);
+
+      const panel = document.getElementById("threadDetailPanel");
+      const uid = currentUserId();
+      const isAuthor = uid === t.authorId;
+
+      panel.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold font-mono">
+                  ${escapeHtml(t.targetType)} ${t.targetId ? "• " + escapeHtml(t.targetId) : ""}
+                </span>
+                ${t.resolved ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">✓ Solution validée</span>` : ""}
+                ${t.enrichedFromAuthService ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-mono">Auth vérifié</span>` : ""}
+              </div>
+              <h2 class="text-lg font-extrabold text-slate-900">${escapeHtml(t.title)}</h2>
+            </div>
+            <button onclick="upvoteThread('${t.id}')" class="shrink-0 px-3 py-1.5 rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-blue-50 text-xs font-bold text-slate-700">
+              ▲ ${t.upvotesCount}
+            </button>
+          </div>
+
+          <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(t.contentMarkdown)}</p>
+
+          <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs text-slate-500">
+            <div class="flex items-center space-x-2">
+              <img src="${escapeHtml(t.authorAvatarUrl || ('https://api.dicebear.com/9.x/initials/svg?seed=' + encodeURIComponent(t.authorName)))}" class="w-6 h-6 rounded-full bg-slate-100" />
+              <span>Posté par <strong class="text-slate-800">${escapeHtml(t.authorName)}</strong></span>
+            </div>
+            <button onclick="prefillReport('THREAD','${t.id}','${t.authorId}')" class="text-slate-400 hover:text-amber-600 text-xs font-medium">Signaler</button>
+          </div>
+
+          <div class="pt-4 border-t border-slate-200 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">Réponses (${d.comments.length})</h3>
+            ${d.comments.length ? d.comments.map(c => `
+              <div class="${c.parentCommentId ? "ml-6 pl-4 border-l-2 border-blue-200" : ""} p-3.5 rounded-xl border ${c.accepted ? "bg-emerald-50/50 border-emerald-200" : "bg-slate-50 border-slate-200"}">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <div class="flex items-center space-x-2">
+                    <span class="text-xs font-bold text-slate-900">${escapeHtml(c.authorName)}</span>
+                    ${c.accepted ? `<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-semibold">✓ Meilleure réponse</span>` : ""}
+                  </div>
+                  <div class="flex items-center space-x-1.5">
+                    <button onclick="voteComment('${c.id}', 1)" class="px-2 py-0.5 rounded bg-white border border-slate-200 hover:border-blue-400 text-[11px] font-semibold">▲</button>
+                    <span class="text-xs font-bold text-slate-700 min-w-[20px] text-center">${c.score}</span>
+                    <button onclick="voteComment('${c.id}', -1)" class="px-2 py-0.5 rounded bg-white border border-slate-200 hover:border-red-400 text-[11px] font-semibold">▼</button>
+                  </div>
+                </div>
+                <p class="text-xs text-slate-700 leading-relaxed">${escapeHtml(c.contentMarkdown)}</p>
+                <div class="flex items-center gap-3 mt-2 text-[11px]">
+                  <button onclick="setReplyTarget('${c.id}')" class="text-blue-600 hover:underline font-medium">Répondre</button>
+                  ${isAuthor && !c.accepted ? `<button onclick="resolveThread('${t.id}', '${c.id}')" class="text-emerald-700 hover:underline font-medium">Accepter comme solution</button>` : ""}
+                </div>
+              </div>
+            `).join("") : `<p class="text-xs text-slate-400">Aucune réponse pour le moment. Soyez le premier à aider !</p>`}
+          </div>
+
+          <form onsubmit="submitComment(event, '${t.id}')" class="pt-3 border-t border-slate-100 space-y-2">
+            <div id="replyTargetBadge" class="hidden text-[11px] text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg flex items-center justify-between">
+              <span id="replyTargetText"></span>
+              <button type="button" onclick="clearReplyTarget()" class="font-bold">&times;</button>
+            </div>
+            <textarea id="commentInput" required rows="2" placeholder="Écrire une réponse utile..." class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500"></textarea>
+            <div class="flex justify-end">
+              <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold">Publier la réponse</button>
+            </div>
+          </form>
+        </div>`;
+      refreshIcons();
+    }
+
+    function setReplyTarget(commentId) {
+      replyParentCommentId = commentId;
+      const authorName = currentCommentsById[commentId]?.authorName || "ce commentaire";
+      document.getElementById("replyTargetBadge").classList.remove("hidden");
+      document.getElementById("replyTargetText").textContent = "En réponse à " + authorName;
+      document.getElementById("commentInput").focus();
+    }
+
+    function clearReplyTarget() {
+      replyParentCommentId = null;
+      document.getElementById("replyTargetBadge").classList.add("hidden");
+    }
+
+    async function submitNewThread(e) {
+      e.preventDefault();
+      try {
+        const created = await api("/api/community/threads", {
+          method: "POST",
+          body: JSON.stringify({
+            targetType: document.getElementById("mThreadType").value,
+            targetId: document.getElementById("mThreadTarget").value,
+            authorId: currentUserId(),
+            title: document.getElementById("mThreadTitle").value,
+            contentMarkdown: document.getElementById("mThreadContent").value,
+            tags: document.getElementById("mThreadTags").value.split(",").map(s => s.trim()).filter(Boolean)
+          })
+        });
+        closeModal("modalThread");
+        document.getElementById("mThreadTitle").value = "";
+        document.getElementById("mThreadContent").value = "";
+        selectedThreadId = created.id;
+        showToast("Question publiée !");
+        await loadThreads();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function submitComment(e, threadId) {
+      e.preventDefault();
+      try {
+        await api(`/api/community/threads/${threadId}/comments`, {
+          method: "POST",
+          body: JSON.stringify({
+            parentCommentId: replyParentCommentId,
+            authorId: currentUserId(),
+            contentMarkdown: document.getElementById("commentInput").value
+          })
+        });
+        showToast("Réponse ajoutée !");
+        await loadThreads();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function upvoteThread(id) {
+      await api(`/api/community/threads/${id}/upvote`, { method: "POST" });
+      await loadThreads();
+    }
+
+    async function voteComment(commentId, value) {
+      const res = await api(`/api/community/comments/${commentId}/vote`, {
+        method: "POST",
+        body: JSON.stringify({ voterId: currentUserId(), value })
+      });
+      if (value === 1) {
+        logActivity("EVENT", `HelpfulCommentVotedEvent émis (score=${res.newScore}) vers Notifications`);
+        showToast("Vote positif enregistré !");
+      }
+      await openThread(selectedThreadId);
+    }
+
+    async function resolveThread(threadId, commentId) {
+      try {
+        await api(`/api/community/threads/${threadId}/resolve/${commentId}`, { method: "PATCH" });
+        showToast("Meilleure réponse validée !");
+        await loadThreads();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function loadGroups() {
+      allGroups = await api("/api/community/groups", { method: "GET" });
+      document.getElementById("kpiGroups").textContent = allGroups.length;
+
+      const select = document.getElementById("resourceGroupSelect");
+      const prev = select.value;
+      select.innerHTML = allGroups.map(g => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join("");
+      if (prev && allGroups.some(g => g.id === prev)) select.value = prev;
+
+      renderGroups();
+      await updateResourcesKpi();
+    }
+
+    function renderGroups() {
+      const uid = currentUserId();
+      const grid = document.getElementById("groupsGrid");
+      grid.innerHTML = allGroups.map(g => {
+        const isMember = (g.memberIds || []).includes(uid);
+        const isMentor = (g.certifiedMentorIds || []).includes(uid);
+        return `
+          <div class="card-clean p-5 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold">${escapeHtml(g.topicTag || "Général")}</span>
+                <span class="text-xs text-slate-400 font-medium">${g.membersCount} membre(s)</span>
+              </div>
+              <h3 class="text-base font-bold text-slate-900">${escapeHtml(g.name)}</h3>
+              <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">${escapeHtml(g.description)}</p>
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                ${(g.certifiedMentorIds || []).map(mid => {
+                  const mName = USER_META[mid]?.name || ("Mentor " + mid.slice(0, 6));
+                  return `<span class="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-semibold">★ Mentor : ${escapeHtml(mName)}</span>`;
+                }).join("")}
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              ${isMember
+                ? `<span class="text-xs font-semibold text-emerald-700">${isMentor ? "✓ Mentor certifié" : "✓ Membre"}</span>`
+                : `<button onclick="joinGroup('${g.id}')" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold">Rejoindre</button>`}
+              <button onclick="openResourcesTab('${g.id}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold">
+                Voir les fiches →
+              </button>
+            </div>
+          </div>`;
+      }).join("");
+      refreshIcons();
+    }
+
+    async function submitNewGroup(e) {
+      e.preventDefault();
+      try {
+        await api("/api/community/groups", {
+          method: "POST",
+          body: JSON.stringify({
+            name: document.getElementById("mGroupName").value,
+            description: document.getElementById("mGroupDesc").value,
+            topicTag: document.getElementById("mGroupTag").value,
+            courseId: document.getElementById("mGroupCourse").value,
+            creatorId: currentUserId(),
+            isPrivate: false
+          })
+        });
+        closeModal("modalGroup");
+        document.getElementById("mGroupName").value = "";
+        document.getElementById("mGroupDesc").value = "";
+        showToast("Groupe d'étude créé !");
+        await loadGroups();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function joinGroup(groupId) {
+      try {
+        await api(`/api/community/groups/${groupId}/join`, {
+          method: "POST",
+          body: JSON.stringify({ userId: currentUserId() })
+        });
+        showToast("Vous avez rejoint le groupe !");
+        await loadGroups();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function openResourcesTab(groupId) {
+      document.getElementById("resourceGroupSelect").value = groupId;
+      const btn = document.querySelectorAll(".nav-tab")[2];
+      switchView("resources", btn);
+    }
+
+    async function updateResourcesKpi() {
+      let total = 0;
+      for (const g of allGroups) {
+        const list = await api(`/api/community/groups/${g.id}/resources`, { method: "GET" });
+        total += list.length;
+      }
+      document.getElementById("kpiResources").textContent = total;
+    }
+
+    async function loadResourcesForSelectedGroup() {
+      const gid = document.getElementById("resourceGroupSelect").value;
+      if (!gid) return;
+      const list = await api(`/api/community/groups/${gid}/resources`, { method: "GET" });
+      const grid = document.getElementById("resourcesGrid");
+      if (!list.length) {
+        grid.innerHTML = `<div class="card-clean p-8 text-center text-xs text-slate-400 col-span-2">Aucune fiche partagée dans ce groupe pour le moment.</div>`;
+        return;
+      }
+      grid.innerHTML = list.map(r => `
+        <div class="card-clean p-5 flex flex-col justify-between space-y-3">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">${escapeHtml(r.resourceType)}</span>
+              <span class="text-[11px] text-slate-400">Par ${escapeHtml(r.authorName)}</span>
+            </div>
+            <h3 class="text-sm font-bold text-slate-900">${escapeHtml(r.title)}</h3>
+            <p class="text-xs text-slate-600 mt-2 leading-relaxed">${escapeHtml(r.contentOrUrl)}</p>
+          </div>
+          <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+            <button onclick="likeResource('${r.id}')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-xs font-semibold">
+              ♥ Utile (${r.likesCount})
+            </button>
+            <button onclick="prefillReport('RESOURCE','${r.id}','${r.authorId}')" class="text-[11px] text-slate-400 hover:text-amber-600">Signaler</button>
+          </div>
+        </div>`).join("");
+    }
+
+    async function submitNewResource(e) {
+      e.preventDefault();
+      const gid = document.getElementById("resourceGroupSelect").value;
+      try {
+        await api(`/api/community/groups/${gid}/resources`, {
+          method: "POST",
+          body: JSON.stringify({
+            authorId: currentUserId(),
+            title: document.getElementById("mResTitle").value,
+            resourceType: document.getElementById("mResType").value,
+            contentOrUrl: document.getElementById("mResContent").value,
+            tags: ["SkillQuest"]
+          })
+        });
+        closeModal("modalResource");
+        document.getElementById("mResTitle").value = "";
+        document.getElementById("mResContent").value = "";
+        logActivity("EVENT", "GroupResourceSharedEvent publié vers le service Notifications");
+        showToast("Ressource partagée avec le groupe !");
+        await loadResourcesForSelectedGroup();
+        await updateResourcesKpi();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function likeResource(id) {
+      await api(`/api/community/resources/${id}/like`, { method: "POST" });
+      await loadResourcesForSelectedGroup();
+    }
+
+    function prefillReport(type, contentId, userId) {
+      document.getElementById("repType").value = type;
+      document.getElementById("repContentId").value = contentId;
+      document.getElementById("repTargetUser").value = userId;
+      const btn = document.querySelectorAll(".nav-tab")[3];
+      switchView("moderation", btn);
+    }
+
+    async function submitAbuseReport(e) {
+      e.preventDefault();
+      try {
+        const res = await api("/api/community/reports", {
+          method: "POST",
+          body: JSON.stringify({
+            targetType: document.getElementById("repType").value,
+            targetContentId: document.getElementById("repContentId").value,
+            targetUserId: document.getElementById("repTargetUser").value,
+            reporterId: currentUserId(),
+            reason: document.getElementById("repReason").value
+          })
+        });
+        logActivity("EVENT", `UserReportedAbuseEvent publié vers auth-service (cible: ${res.targetUserId})`);
+        showToast("Signalement envoyé à la modération !");
+        await loadReports();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function loadReports() {
+      const list = await api("/api/community/reports", { method: "GET" });
+      document.getElementById("reportsList").innerHTML = list.length ? list.map(r => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-slate-800">${escapeHtml(r.targetType)}</span>
+            <span class="text-slate-500">→ ${escapeHtml(r.reason)}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+            ${r.eventPublishedToRabbitMq ? "Transmis Auth ✓" : "Enregistré"}
+          </span>
+        </div>`).join("") : `<p class="text-xs text-slate-400">Aucun signalement enregistré.</p>`;
+    }
+
+    async function simulateBadgeUnlocked() {
+      try {
+        const uid = currentUserId();
+        const res = await api(`/api/community/demo/simulate-badge-unlocked?userId=${encodeURIComponent(uid)}`, { method: "POST" });
+        const name = USER_META[uid]?.name || uid;
+        if (res.status === "PUBLISHED_TO_RABBITMQ") {
+          logActivity("EVENT", `BadgeUnlockedEvent envoyé sur RabbitMQ (gamification.badge.unlocked) pour ${name}`);
+          showToast(`Message publié sur RabbitMQ pour ${name} ! Vérifiez localhost:15672.`);
+          await new Promise(r => setTimeout(r, 450));
+        } else {
+          logActivity("EVENT", `BadgeUnlockedEvent reçu de gamification-service : ${name} promu Mentor dans ${res.promotedGroupsCount} groupe(s)`);
+          showToast(`Badge reçu ! ${name} est maintenant Mentor certifié (${res.promotedGroupsCount} groupe(s) mis à jour).`);
+        }
+        await loadGroups();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function renderActivityFeed() {
+      const box = document.getElementById("activityFeed");
+      box.innerHTML = activityLog.length ? activityLog.map(item => `
+        <div class="p-2.5 rounded-lg border border-slate-200 bg-white text-xs flex items-start justify-between gap-2">
+          <div>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold mr-1.5 ${item.kind === "REST" ? "bg-blue-50 text-blue-700" : "bg-purple-50 text-purple-700"}">${item.kind}</span>
+            <span class="text-slate-700">${escapeHtml(item.text)}</span>
+          </div>
+          <span class="text-[10px] text-slate-400 shrink-0">${item.time}</span>
+        </div>`).join("") : `<p class="text-xs text-slate-400">Naviguez dans l'application pour voir les échanges en direct.</p>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, s => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[s]));
+    }
+
+    (async function init() {
+      refreshIcons();
+      await loadGroups();
+      await loadThreads();
+      renderActivityFeed();
+    })();
+  </script>
+</body>
+</html>

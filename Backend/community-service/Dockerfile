@@ -1,0 +1,18 @@
+# Étape 1 : compilation
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn -B -ntp dependency:go-offline
+COPY src ./src
+RUN mvn -B -ntp -Dmaven.test.skip=true package
+
+# Étape 2 : exécution sans privilèges avec healthcheck Actuator
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+RUN addgroup -S skillquest && adduser -S -G skillquest skillquest
+COPY --from=build /app/target/community-service-1.0.0.jar app.jar
+USER skillquest
+EXPOSE 8086
+HEALTHCHECK --interval=5s --timeout=3s --start-period=120s --retries=5 \
+  CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8086/actuator/health"]
+ENTRYPOINT ["java", "-jar", "app.jar"]

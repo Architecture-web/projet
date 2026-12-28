@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exercices de code — SkillQuest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { theme: { extend: { fontFamily: { mono: ['"JetBrains Mono"', 'monospace'] } } } }</script>
+  <link rel="stylesheet" href="skillquest.css">
+  <style>
+    pre.output { background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: .6rem .8rem; font-family: "JetBrains Mono", monospace; font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; }
+    pre.output.text-red-700 { color: #fca5a5; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <main class="flex-1 w-full max-w-6xl mx-auto px-5 py-8">
+    <div id="errorBox" role="alert" class="hidden mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"></div>
+    <div id="successBox" role="status" class="hidden mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-800"></div>
+    <!-- ÉCRAN 1 : liste des exercices -->
+    <section id="listView" class="hidden">
+      <h1 class="text-2xl font-extrabold">Exercices de code</h1>
+      <p class="sq-subtitle mb-5">Votre code s'exécute dans un conteneur Docker isolé, sans accès au réseau.</p>
+      <div id="exercises" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"><div class="sq-empty">Chargement…</div></div>
+    </section>
+
+    <!-- ÉCRAN 2 : éditeur -->
+    <section id="workspace" class="hidden">
+      <a href="sandbox.html" class="text-xs font-semibold text-slate-500 hover:text-slate-900">&larr; Exercices</a>
+      <div class="flex items-start justify-between flex-wrap gap-3 mt-3 mb-5">
+        <div><h1 id="exerciseTitle" class="text-2xl font-extrabold">Exercice</h1>
+          <p class="sq-subtitle">Lisez l'<strong>entrée standard</strong> et <strong>affichez</strong> la réponse. En Java, la classe s'appelle <span class="font-mono">Main</span>.</p></div>
+        <div id="links" class="flex gap-2"></div>
+      </div>
+      <div id="blocked" class="hidden mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800"></div>
+      <div id="stats" class="mb-5"></div>
+
+      <div class="grid lg:grid-cols-3 gap-5 items-start">
+        <aside class="card-clean p-5"><h2 class="sq-title mb-3">Exemples</h2><div id="examples" class="space-y-4"></div>
+          <p class="text-xs text-slate-500 mt-4">À la soumission, des <strong>tests cachés</strong> sont aussi utilisés.</p></aside>
+        <div class="lg:col-span-2 min-w-0">
+          <div class="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+            <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-slate-700">
+              <select id="language" aria-label="Langage" class="bg-slate-800 text-slate-100 text-xs font-semibold rounded-lg px-3 py-2 border border-slate-700"></select>
+              <button type="button" class="text-xs text-slate-400 hover:text-white" data-action="reset">Réinitialiser</button>
+            </div>
+            <textarea id="code" aria-label="Code source" spellcheck="false" rows="18" class="block w-full bg-slate-900 text-slate-100 font-mono text-sm p-4 outline-none resize-y"></textarea>
+            <div class="flex items-center justify-end gap-2 flex-wrap px-4 py-3 border-t border-slate-700">
+              <span class="text-[11px] text-slate-400 mr-auto">Tab : indenter · Échap puis Tab : quitter l'éditeur · Ctrl+Entrée : exécuter</span>
+              <button id="runBtn" type="button" class="btn" data-action="run">Exécuter</button>
+              <button id="submitBtn" type="button" class="btn btn-primary" data-action="submit">Soumettre</button>
+            </div>
+          </div>
+          <div id="result" class="mt-5" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="session.js"></script>
+  <script src="learning.js"></script>
+  <script>
+    renderHeader();
+    const exerciseId = params.get('exercise');
+    const STARTERS = {
+      PYTHON: "# Lisez l'entrée avec input() et affichez le résultat avec print()\n\n",
+      JAVA: "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        // Lisez l'entrée avec sc.nextInt(), sc.nextLine()...\n\n    }\n}\n",
+      JAVASCRIPT: "// Toute l'entrée standard est dans input ; affichez le résultat avec console.log()\nconst input = require('fs').readFileSync(0, 'utf8').trim();\n\n"
+    };
+
+    // ---------------------------------------------------------------- liste : les leçons EXERCISE des cours publiés
+    async function loadExercises() {
+      try {
+        const courses = [];
+        for (let page = 0, total = 1; page < total; page++) {
+          const r = await courseApi('?published=true&size=100&page=' + page);
+          total = r.totalPages;
+          courses.push(...r.content.filter(c => c.lessonCount > 0));
+        }
+        const details = await Promise.all(courses.map(c => courseApi('/' + enc(c.id)).catch(() => null)));
+        const entries = details.filter(Boolean).flatMap(c => c.modules.flatMap(m => m.lessons).filter(l => l.type === 'EXERCISE').map(l => ({ c, l })));
+        $('exercises').innerHTML = entries.map(({ c, l }) =>
+          '<div class="card-clean p-5 flex flex-col"><h3 class="font-bold text-slate-900">' + esc(l.title) + '</h3>' +
+          '<p class="text-xs text-slate-500 mt-1 flex-1">Cours : <a class="text-indigo-700 hover:underline" href="course.html?id=' + enc(c.id) + '">' + esc(c.title) + '</a></p>' +
+          '<div class="flex items-center gap-2 mt-4"><span class="text-xs text-slate-500 mr-auto">' + (l.points ?? 100) + ' points</span>' +
+          (isAdmin || (isStaff && c.instructorId === userId) ? '<a class="btn" href="exercise-tests.html?exercise=' + enc(l.exerciseRefId) + '">Cas de test</a>' : '') +
+          '<a class="btn btn-primary" href="sandbox.html?exercise=' + enc(l.exerciseRefId) + '">Coder</a></div></div>').join('') ||
+          '<div class="sq-empty md:col-span-2 lg:col-span-3">Aucun exercice dans les cours publiés.</div>';
+      } catch (err) { showError(err); $('exercises').innerHTML = ''; }
+    }
+
+    // ---------------------------------------------------------------- éditeur
+    let stats = null, notLinked = null, busy = false, cooldownUntil = 0, language = 'PYTHON';
+
+    const blockedReason = () => {
+      if (notLinked) return notLinked;
+      if (!stats || isStaff) return null;
+      if (!stats.enrolled) return 'Inscrivez-vous au cours « ' + stats.courseTitle + ' » pour faire cet exercice.';
+      if (stats.locked) return 'Exercice verrouillé : terminez d\'abord la leçon « ' + stats.previousLessonTitle + ' ».';
+      return null;
+    };
+
+    function refreshButtons() {
+      const reason = blockedReason();
+      const wait = Math.ceil((cooldownUntil - Date.now()) / 1000);
+      const exhausted = !isStaff && stats && stats.attemptsLeft === 0;
+      $('blocked').classList.toggle('hidden', !reason);
+      $('blocked').innerHTML = reason ? esc(reason) + (stats ? ' <a class="underline font-semibold" href="course.html?id=' + enc(stats.courseId) + '">Aller au cours</a>' : '') : '';
+      $('runBtn').disabled = busy || !!reason;
+      $('submitBtn').disabled = busy || !!reason || exhausted || wait > 0;
+      $('submitBtn').textContent = exhausted ? 'Plus de tentative' : wait > 0 ? 'Soumettre (' + wait + ' s)' : 'Soumettre';
+      if (wait > 0) setTimeout(refreshButtons, 500);
+    }
+
+    async function loadStats() {
+      try {
+        stats = await sandboxApi('/exercises/' + enc(exerciseId) + '/my-stats');
+        notLinked = null;
+        cooldownUntil = Date.now() + stats.cooldownRemainingSeconds * 1000;
+        const s = stats;
+        const cell = (label, value) => '<div><div class="kpi-label">' + label + '</div><div class="text-sm font-bold text-slate-900 mt-1">' + value + '</div></div>';
+        $('exerciseTitle').textContent = s.lessonTitle;
+        document.title = s.lessonTitle + ' — SkillQuest';
+        $('stats').innerHTML = '<div class="card-clean p-5 grid grid-cols-2 md:grid-cols-4 gap-4">' +
+          cell('Cours', '<a class="text-indigo-700 hover:underline" href="course.html?id=' + enc(s.courseId) + '">' + esc(s.courseTitle) + '</a>') +
+          cell('Meilleur score', (s.bestScore ?? '—') + ' / ' + s.maxScore) +
+          cell('Tentatives', s.attemptsUsed + (s.maxAttempts ? ' / ' + s.maxAttempts : ' (illimité)')) +
+          cell('Statut', s.solved ? badge('ok', 'Réussi') : badge('neutral', 'À faire')) + '</div>';
+      } catch (err) {
+        stats = null;
+        if (err.status === 404) notLinked = err.message; else showError(err);
+      }
+      refreshButtons();
+    }
+
+    async function loadExamples() {
+      try {
+        const tests = (await sandboxApi('/exercises/' + enc(exerciseId) + '/test-cases')).filter(t => !t.isHidden);
+        $('examples').innerHTML = tests.map((t, i) => '<div class="space-y-2"><div class="text-xs font-semibold text-slate-700">Exemple ' + (i + 1) + ' · ' + t.timeoutSeconds + ' s max</div>' +
+          io('Entrée', t.inputData || '(vide)') + io('Sortie attendue', t.expectedOutput) + '</div>').join('') || '<p class="text-xs text-slate-500">Aucun exemple pour cet exercice.</p>';
+      } catch (err) { showError(err); }
+    }
+
+    const request = () => ({ exerciseId, language, sourceCode: $('code').value });
+    const card = html => '<div class="card-clean p-5">' + html + '</div>';
+    const waiting = text => { $('result').innerHTML = card('<p class="text-sm text-slate-500">' + text + '</p>'); };
+
+    async function execute(action) {
+      if (busy || blockedReason()) return;
+      clearMessages();
+      busy = true;
+      refreshButtons();
+      try { await action(); }
+      catch (err) { $('result').innerHTML = ''; showError(err); }
+      finally { busy = false; refreshButtons(); }
+    }
+
+    const run = () => execute(async () => {
+      waiting('Exécution en cours…');
+      const r = await sandboxApi('/submissions/run', 'POST', request());
+      $('result').innerHTML = card('<div class="flex items-center gap-3"><h2 class="sq-title">Exécution rapide</h2>' + badge(r.allPassed ? 'ok' : 'danger', r.passedTests + ' / ' + r.totalTests + ' tests publics') +
+        '<span class="ml-auto text-xs font-mono text-slate-500">' + r.executionTimeMs + ' ms · ' + (r.memoryUsedMb ?? '—') + ' Mo</span></div>' + resultsList(r.results));
+    });
+
+    const submit = () => execute(async () => {
+      waiting('Évaluation en cours…');
+      try {
+        const accepted = await sandboxApi('/submissions/submit', 'POST', request());
+        // l'évaluation se fait en tâche de fond : on interroge le service, 2 minutes au maximum
+        for (let i = 0; i < 80; i++) {
+          const s = await sandboxApi('/submissions/' + enc(accepted.id));
+          if (isFinal(s)) { renderSubmission(s); return; }
+          await new Promise(resolve => setTimeout(resolve, 1500));
+        }
+        throw new Error('L\'évaluation prend plus de temps que prévu : retrouvez le résultat dans « Mes soumissions ».');
+      } finally { await loadStats(); }
+    });
+
+    function renderSubmission(s) {
+      const message = s.status === 'PASSED' ? '<p class="mt-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">Bravo ! Tous les tests, y compris les tests cachés, sont réussis. La leçon est validée dans votre progression.</p>'
+        : s.status === 'ERROR' ? '<p class="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800">La sandbox n\'a pas pu exécuter le code. Vérifiez que Docker est démarré sur le serveur, puis soumettez à nouveau.</p>' : '';
+      $('result').innerHTML = card('<div class="flex items-center gap-3"><h2 class="sq-title">Soumission</h2>' + badge(...STATUSES[s.status]) + '<a class="ml-auto text-xs font-semibold text-indigo-700 hover:underline" href="submissions.html?id=' + enc(s.id) + '">Voir le détail</a></div>' +
+        metrics(s) + message + (s.status === 'ERROR' ? '' : hintBox(s)) + resultsList(s.results));
+    }
+
+    function setLanguage(lang) { language = lang; $('language').value = lang; $('code').value = STARTERS[lang]; }
+
+    let leaveEditor = false; // Échap puis Tab : navigation clavier normale
+    $('code').addEventListener('keydown', e => {
+      if (e.key === 'Escape') { leaveEditor = true; return; }
+      if (e.key === 'Tab' && !e.shiftKey && !leaveEditor) {
+        e.preventDefault();
+        e.target.setRangeText('    ', e.target.selectionStart, e.target.selectionEnd, 'end');
+      } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); }
+      leaveEditor = false;
+    });
+    $('language').addEventListener('change', e => {
+      const untouched = !$('code').value.trim() || Object.values(STARTERS).includes($('code').value);
+      if (untouched || confirm('Changer de langage remplace votre code par le modèle de départ. Continuer ?')) setLanguage(e.target.value);
+      else e.target.value = language;
+    });
+    bindActions({
+      run, submit, askHint,
+      reset: () => { if (confirm('Effacer votre code et revenir au modèle de départ ?')) setLanguage(language); }
+    });
+
+    if (exerciseId) {
+      $('workspace').classList.remove('hidden');
+      $('language').innerHTML = Object.entries(LANGUAGES).map(([k, v]) => '<option value="' + k + '">' + v + '</option>').join('');
+      $('links').innerHTML = (isStaff ? '<a class="btn" href="exercise-tests.html?exercise=' + enc(exerciseId) + '">Cas de test</a>' : '') +
+        '<a class="btn" href="submissions.html?exercise=' + enc(exerciseId) + '">Mes soumissions</a>';
+      setLanguage('PYTHON');
+      loadStats();
+      loadExamples();
+    } else { $('listView').classList.remove('hidden'); loadExercises(); }
+  </script>
+  <script src="notifications.js"></script>
+</body>
+</html>

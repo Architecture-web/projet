@@ -1,0 +1,17 @@
+# Profil de developpement sans RabbitMQ ni Eureka : lancer avec  --spring.profiles.active=dev
+# (l'API REST fonctionne ; les listeners sont arretes et la publication des evenements est seulement journalisee).
+spring:
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+    connection-timeout: 1s
+
+eureka:
+  client:
+    enabled: false
+
+management:
+  health:
+    rabbit:
+      enabled: false

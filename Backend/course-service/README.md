@@ -114,5 +114,6 @@ classDiagram
 PORT=8082
 MONGODB_URI=mongodb://root:rootpassword@localhost:27017/skillquest_courses?authSource=admin
 AUTH_SERVICE_URL=http://localhost:8081
+INTERNAL_API_KEY=skillquest-dev-internal-key
 RABBITMQ_URI=amqp://guest:guest@localhost:5672
 ```

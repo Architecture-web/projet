@@ -21,28 +21,47 @@ SkillQuest est démarré :
 T
 }
 
+# docker/postgres-init.sql ne s'exécute qu'à la création du volume : ajoute les bases si le volume existait déjà
+ensure_db() {
+  docker compose exec -T postgres psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$1'" | grep -q 1 \
+    || docker compose exec -T postgres createdb -U postgres "$1"
+}
+ensure_extra_dbs() {
+  ensure_db skillquest_submissions
+  ensure_db skillquest_mentorship
+}
+
 if [[ "${1:-}" == "--docker" ]]; then
   if compgen -G "logs/pids/*.pid" > /dev/null; then
     echo "Des services tournent déjà sur la machine : lancer d'abord ./stop-all.sh" >&2; exit 1
   fi
-  # Une image à la fois : six compilations Maven en parallèle satureraient la mémoire
+  # Une image à la fois : huit compilations Maven en parallèle satureraient la mémoire
   for service in $(docker/app-services.sh); do
     echo "Image $service..."
     docker compose --profile app build --quiet "$service"
   done
+  docker compose up -d --wait postgres
+  ensure_extra_dbs
   docker compose --profile app up -d --wait
   summary docker-compose.yml
   exit
 fi
 
 docker compose up -d --wait
+ensure_extra_dbs
 
 # E-mails vers Mailpit par défaut ; définir MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD pour un vrai SMTP.
 export MAIL_HOST="${MAIL_HOST:-localhost}" MAIL_PORT="${MAIL_PORT:-1025}"
 export MAIL_USERNAME="${MAIL_USERNAME:-dev@skillquest.local}" MAIL_PASSWORD="${MAIL_PASSWORD:-dev}"
 # Compte administrateur de démonstration, créé au premier démarrage
 export ADMIN_EMAIL="${ADMIN_EMAIL:-admin.demo@esprit.tn}" ADMIN_PASSWORD="${ADMIN_PASSWORD:-AdminDemo2026!}"
-MONGO="mongodb://root:rootpassword@localhost:27017"
+# Adresse annoncée à Eureka : reste valable si l'ordinateur change de réseau Wi-Fi
+export EUREKA_INSTANCE_IPADDRESS=127.0.0.1
+# Ports de l'infrastructure, modifiables dans .env s'ils sont déjà pris sur la machine
+MONGO="mongodb://root:rootpassword@localhost:${MONGO_PORT:-27017}"
+POSTGRES="jdbc:postgresql://localhost:${SKILLQUEST_DB_PORT:-5432}"
+export RABBITMQ_PORT="${RABBITMQ_PORT:-5672}"
+export RABBITMQ_URI="${RABBITMQ_URI:-amqp://guest:guest@localhost:$RABBITMQ_PORT}"
 
 wait_http() { # nom url
   for _ in $(seq 90); do
@@ -68,12 +87,19 @@ java_service() { # nom url [VAR=valeur...]
 BUILD=0; [[ "${1:-}" == "--build" ]] && BUILD=1
 
 java_service eureka-server http://localhost:8761/actuator/health
-# course-service n'est pas encore développé : un petit serveur de démonstration le remplace
-launch fake-course-service http://localhost:8082/api/courses/1 node Backend/gamification-service/demo/fake-course-service.js
-java_service gamification-service http://localhost:8084/actuator/health
+java_service course-service http://localhost:8082/actuator/health \
+  MONGODB_URI="$MONGO/skillquest_courses?authSource=admin"
+# Exécute le code des étudiants dans des conteneurs Docker
+java_service code-execution-service http://localhost:8083/actuator/health DB_URL="$POSTGRES/skillquest_submissions"
+java_service gamification-service http://localhost:8084/actuator/health DB_URL="$POSTGRES/skillquest_gamification"
 # L'adresse du client est transmise par la gateway (limite de connexions par adresse)
-java_service auth-service http://localhost:8081/index.html FORWARD_HEADERS_STRATEGY=native
-java_service job-board-service http://localhost:8085/actuator/health
+java_service auth-service http://localhost:8081/index.html SPRING_DATASOURCE_URL="$POSTGRES/skillquest_auth" \
+  FORWARD_HEADERS_STRATEGY=native
+java_service job-board-service http://localhost:8085/actuator/health \
+  MONGODB_URI="$MONGO/skillquest_jobs?authSource=admin"
+java_service community-service http://localhost:8086/actuator/health \
+  MONGODB_URI="$MONGO/skillquest_community?authSource=admin"
+java_service mentorship-service http://localhost:8089/actuator/health DB_URL="$POSTGRES/skillquest_mentorship"
 java_service notification-service http://localhost:8087/actuator/health \
   MONGODB_URI="$MONGO/skillquest_notifications?authSource=admin"
 [[ -d Backend/job-notification-service/node_modules ]] || (cd Backend/job-notification-service && npm ci --silent)

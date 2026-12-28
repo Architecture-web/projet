@@ -1,0 +1,3 @@
+# Scripts exécutés par bash : fins de ligne Unix, même sur un poste Windows
+*.sh text eol=lf
+mvnw text eol=lf

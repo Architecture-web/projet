@@ -1,0 +1,16 @@
+# Profil de démarrage sans Eureka ni RabbitMQ en local : --spring.profiles.active=dev
+spring:
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+    connection-timeout: 1s
+
+eureka:
+  client:
+    enabled: false
+
+management:
+  health:
+    rabbit:
+      enabled: false

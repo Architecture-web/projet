@@ -48,7 +48,8 @@ class GatewayTest {
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry registry) {
         String instances = "spring.cloud.discovery.client.simple.instances.";
-        for (String name : new String[] {"auth-service", "gamification-service", "job-board-service",
+        for (String name : new String[] {"auth-service", "course-service", "code-execution-service",
+                "gamification-service", "job-board-service",
                 "job-notification-service"}) {
             registry.add(instances + name + "[0].uri", () -> "http://localhost:" + BACKEND.port());
         }
@@ -80,7 +81,7 @@ class GatewayTest {
 
     @Test
     void publicPagesAndDataNeedNoToken() {
-        for (String path : new String[] {"/", "/index.html", "/session.js", "/api/jobs", "/api/jobs/1",
+        for (String path : new String[] {"/", "/index.html", "/session.js", "/api/jobs", "/api/jobs/1", "/api/courses", "/api/courses/1",
                 "/api/gamification/leaderboard", "/api/certifications/1/verify", "/api/auth/oauth/status"}) {
             assertThat(status(HttpMethod.GET, path, null)).as(path).isEqualTo(200);
         }
@@ -89,12 +90,13 @@ class GatewayTest {
     @Test
     void privateRoutesNeedAValidToken() throws Exception {
         for (String path : new String[] {"/api/quizzes", "/api/admin/players", "/api/jobs/applications/mine",
-                "/api/job-notifications"}) {
+                "/api/job-notifications", "/api/submissions", "/api/exercises/1/test-cases"}) {
             assertThat(status(HttpMethod.GET, path, null)).as(path).isEqualTo(401);
             assertThat(status(HttpMethod.GET, path, token(Instant.now().minusSeconds(600)))).as(path).isEqualTo(401);
             assertThat(status(HttpMethod.GET, path, validToken())).as(path).isEqualTo(200);
         }
         assertThat(status(HttpMethod.POST, "/api/jobs", null)).isEqualTo(401);
+        assertThat(status(HttpMethod.POST, "/api/courses", null)).isEqualTo(401);
     }
 
     @Test

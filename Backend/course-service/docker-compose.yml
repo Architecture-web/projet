@@ -1,0 +1,13 @@
+# Base MongoDB du service (RabbitMQ : docker-compose.yml de gamification-service).
+#   docker compose up -d
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: skillquest-course-db
+    ports:
+      - "27017:27017"
+    volumes:
+      - course-mongodata:/data/db
+
+volumes:
+  course-mongodata:
