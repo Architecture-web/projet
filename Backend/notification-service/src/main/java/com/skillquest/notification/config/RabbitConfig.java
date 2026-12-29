@@ -40,6 +40,17 @@ public class RabbitConfig {
     }
 
     @Bean
+    Queue quizPublishedQueue(@Value("${notification.messaging.quiz-published-queue}") String queue) {
+        return QueueBuilder.durable(queue).build();
+    }
+
+    @Bean
+    Binding quizPublishedBinding(Queue quizPublishedQueue, TopicExchange eventsExchange,
+                                 @Value("${notification.messaging.quiz-published-routing-key}") String routingKey) {
+        return BindingBuilder.bind(quizPublishedQueue).to(eventsExchange).with(routingKey);
+    }
+
+    @Bean
     Queue badgeUnlockedQueue(@Value("${notification.messaging.badge-unlocked-queue}") String queue) {
         return QueueBuilder.durable(queue).build();
     }

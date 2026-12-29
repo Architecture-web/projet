@@ -41,6 +41,10 @@ public class Quiz {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
+    /** Module du cours auquel le quiz est rattaché (optionnel : null = quiz du cours entier). */
+    @Column(name = "module_id")
+    private String moduleId;
+
     /** Fenêtre de passage : tous les étudiants passent le quiz en même temps. Null = toujours ouvert. */
     @Column(name = "opens_at")
     private Instant opensAt;
@@ -104,6 +108,14 @@ public class Quiz {
 
     public UUID getId() {
         return id;
+    }
+
+    public String getModuleId() {
+        return moduleId;
+    }
+
+    public void attachToModule(String moduleId) {
+        this.moduleId = moduleId;
     }
 
     public String getCourseId() {

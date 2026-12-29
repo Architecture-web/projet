@@ -20,7 +20,7 @@
     .step-line.on { background: #4f46e5; }
     .badge-tile { border-radius: 14px; border: 1px solid #e2e8f0; padding: 14px; text-align: center; background: #fff; }
     .badge-tile.locked { background: #f8fafc; opacity: .55; filter: grayscale(1); }
-    .hero { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #a855f7 100%); }
+    .hero { background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #312e81 100%); }
   </style>
   <script src="session.js"></script>
 </head>
@@ -28,12 +28,12 @@
 
   <!-- ============================ EN-TÊTE ============================ -->
   <header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-slate-200">
-    <div class="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
+    <div class="max-w-7xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-extrabold text-sm">SQ</div>
         <span class="font-extrabold text-slate-900 tracking-tight">SkillQuest</span>
       </div>
-      <nav class="hidden md:flex items-center gap-1">
+      <nav class="hidden lg:flex items-center gap-0.5 whitespace-nowrap">
         <a href="#apercu" class="nav-link">Aperçu</a>
         <a href="courses.html" class="nav-link">Cours</a>
         <a href="sandbox.html" class="nav-link">Exercices</a>
@@ -44,12 +44,12 @@
         <a href="#candidatures" class="nav-link">Candidatures</a>
       </nav>
       <div class="flex items-center gap-3">
-        <div id="xpPill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">
+        <div id="xpPill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold whitespace-nowrap">
           <span id="xpPillText">—</span>
         </div>
         <div class="flex items-center gap-2">
           <div id="avatar" class="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 text-white text-xs font-bold flex items-center justify-center">?</div>
-          <div class="hidden md:block leading-tight">
+          <div class="hidden xl:block leading-tight whitespace-nowrap">
             <div id="userName" class="text-sm font-semibold text-slate-900">—</div>
             <div class="text-[11px] text-slate-500">Étudiant</div>
           </div>
@@ -75,22 +75,22 @@
 
     <!-- ============================ INDICATEURS ============================ -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="card-clean p-5">
-        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Expérience</div>
+      <div class="sq-kpi ok">
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Points d'expérience</div>
         <div class="stat-value mt-2" id="kXp">—</div>
-        <div class="text-xs text-slate-500 mt-1" id="kXpNext">&nbsp;</div>
+        <div class="text-xs text-slate-500 mt-1">Cumulés sur vos quiz et exercices</div>
       </div>
-      <div class="card-clean p-5">
-        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Niveau</div>
-        <div class="stat-value mt-2" id="kLevel">—</div>
-        <div class="text-xs text-slate-500 mt-1" id="kRank">&nbsp;</div>
+      <div class="sq-kpi">
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Classement</div>
+        <div class="stat-value mt-2" id="kRank">—</div>
+        <div class="text-xs text-slate-500 mt-1">Position globale</div>
       </div>
-      <div class="card-clean p-5">
+      <div class="sq-kpi">
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Badges</div>
         <div class="stat-value mt-2" id="kBadges">—</div>
         <div class="text-xs text-slate-500 mt-1">débloqués</div>
       </div>
-      <div class="card-clean p-5">
+      <div class="sq-kpi">
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Candidatures</div>
         <div class="stat-value mt-2" id="kApps">—</div>
         <div class="text-xs text-slate-500 mt-1">envoyées</div>
@@ -98,7 +98,7 @@
     </section>
 
     <!-- ============================ QUIZ & BADGES ============================ -->
-    <section class="grid lg:grid-cols-5 gap-6">
+    <section class="grid lg:grid-cols-5 gap-6 items-stretch">
       <div class="card-clean p-6 lg:col-span-3">
         <div class="flex items-center justify-between mb-4">
           <div>
@@ -110,7 +110,7 @@
         <div id="quizList" class="space-y-3"><div class="sq-empty">Chargement…</div></div>
       </div>
 
-      <div class="card-clean p-6 lg:col-span-2">
+      <div class="card-clean p-6 lg:col-span-2 flex flex-col">
         <div class="flex items-center justify-between mb-4">
           <div>
             <h2 class="sq-title">Mes badges</h2>
@@ -189,10 +189,8 @@
       try {
         const p = await api(GAMIF, '/api/gamification/profiles/' + uid);
         document.getElementById('kXp').textContent = p.totalXP + ' XP';
-        document.getElementById('kXpNext').textContent = p.xpToNextLevel + ' XP avant le niveau suivant';
-        document.getElementById('kLevel').textContent = p.currentLevel;
-        document.getElementById('kRank').textContent = p.globalRank ? 'Rang #' + p.globalRank : '—';
-        document.getElementById('xpPillText').textContent = p.totalXP + ' XP · Niv. ' + p.currentLevel;
+        document.getElementById('kRank').textContent = p.globalRank ? '#' + p.globalRank : '—';
+        document.getElementById('xpPillText').textContent = p.totalXP + ' XP';
       } catch (e) { document.getElementById('kXp').textContent = '—'; }
     }
     async function loadBadges() {
@@ -220,11 +218,14 @@
           if (q.bestScore != null) status = '<span class="sq-badge sq-badge-ok">Terminé · ' + q.bestScore + '%</span>';
           else if (q.opensAt && now < Date.parse(q.opensAt)) status = '<span class="sq-badge sq-badge-warn">Ouvre le ' + fmtDate(q.opensAt) + '</span>';
           else if (q.closesAt && now >= Date.parse(q.closesAt)) status = '<span class="sq-badge sq-badge-neutral">Fermé</span>';
-          const action = q.bestScore != null ? '' : '<a href="quiz.html" class="btn btn-primary">Passer</a>';
-          return '<div class="flex items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition">' +
-            '<div class="min-w-0"><div class="font-semibold text-slate-900 truncate">' + esc(q.title) + '</div>' +
-            '<div class="text-xs text-slate-500 mt-0.5">' + q.questionCount + ' questions · jusqu\'à ' + q.xpReward + ' XP</div>' +
-            '<div class="mt-2">' + status + '</div></div>' + action + '</div>';
+          const action = q.bestScore != null ? '' : '<a href="quiz.html" class="btn btn-primary shrink-0">Passer</a>';
+          const accent = q.bestScore != null ? 'border-l-emerald-500' : 'border-l-indigo-500';
+          return '<div class="flex items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 border-l-4 ' + accent + ' bg-white hover:shadow-sm transition">' +
+            '<div class="min-w-0">' +
+              '<div class="font-semibold text-slate-900 truncate">' + esc(q.title) + '</div>' +
+              '<div class="text-xs text-slate-500 mt-0.5">' + q.questionCount + ' question(s) · jusqu\'à ' + q.xpReward + ' XP</div>' +
+              '<div class="mt-2">' + status + '</div>' +
+            '</div>' + action + '</div>';
         }).join('');
       } catch (e) { list.innerHTML = '<div class="sq-empty">Quiz indisponibles.</div>'; }
     }
@@ -241,17 +242,20 @@
         '<span class="text-xs font-semibold ' + (i + 1 <= current ? 'text-slate-900' : 'text-slate-400') + '">' + s + '</span></div>' +
         (i < STEPS.length - 1 ? '<span class="step-line ' + (i + 1 < current ? 'on' : '') + '"></span>' : '')).join('') + '</div>';
     }
+    /** Toutes les offres ouvertes (approuvées), avec les compétences demandées et l'XP minimum. */
     async function loadMatched() {
       const box = document.getElementById('matchedJobs');
       try {
-        const matches = await api(JOBS, '/api/jobs/matched');
-        box.innerHTML = matches.length === 0 ? '<div class="sq-empty col-span-2">Aucune offre pour le moment. Gagnez de l\'XP et des badges pour être recommandé.</div>' :
-          matches.map(m => { const j = m.job; return '<div class="p-5 rounded-2xl border border-slate-200 hover:shadow-md transition bg-white">' +
+        const page = await api(JOBS, '/api/jobs?size=12');
+        const offers = page.content || [];
+        box.innerHTML = offers.length === 0 ? '<div class="sq-empty col-span-2">Aucune offre ouverte pour le moment.</div>' :
+          offers.map(j => '<div class="p-5 rounded-2xl border border-slate-200 hover:shadow-md transition bg-white flex flex-col">' +
             '<div class="flex items-start justify-between gap-3"><div class="min-w-0"><div class="font-bold text-slate-900 truncate">' + esc(j.jobTitle) + '</div>' +
             '<div class="text-sm text-slate-500">' + esc(j.companyName) + '</div></div>' +
-            '<span class="sq-badge sq-badge-ok shrink-0">' + m.matchingScore + '% compatible</span></div>' +
+            (j.minimumRequiredXP ? '<span class="sq-badge sq-badge-neutral shrink-0">' + j.minimumRequiredXP + ' XP min.</span>' : '') + '</div>' +
             '<div class="text-xs text-slate-500 mt-3">' + esc(j.location || '') + ' · ' + esc(j.contractType || '') + ' · ' + esc(j.workMode || '') + '</div>' +
-            '<button onclick="applyToJob(\'' + j.id + '\')" class="btn btn-primary mt-4">Postuler</button></div>'; }).join('');
+            '<div class="flex flex-wrap gap-1.5 mt-3">' + (j.requiredSkills || []).map(k => '<span class="sq-badge sq-badge-info">' + esc(k) + '</span>').join('') + '</div>' +
+            '<button onclick="applyToJob(\'' + j.id + '\')" class="btn btn-primary mt-4 self-start">Postuler</button></div>').join('');
       } catch (e) { box.innerHTML = '<div class="sq-empty col-span-2">Offres indisponibles.</div>'; }
     }
     async function loadApplications() {
@@ -260,13 +264,26 @@
         const apps = await api(JOBS, '/api/jobs/applications/mine');
         document.getElementById('kApps').textContent = apps.length;
         box.innerHTML = apps.length === 0 ? '<div class="sq-empty">Vous n\'avez pas encore postulé.</div>' :
-          apps.map(a => '<div class="p-5 rounded-2xl border border-slate-200 bg-white">' +
-            '<div class="flex items-start justify-between gap-4 flex-wrap"><div><div class="font-bold text-slate-900">' + esc(a.jobTitle) + '</div>' +
-            '<div class="text-sm text-slate-500">' + esc(a.companyName) + '</div></div>' +
-            '<div class="flex items-center gap-2"><span class="sq-badge ' + (STATUS_BADGE[a.status] || 'sq-badge-neutral') + '">' + (STATUS_TEXT[a.status] || a.status) + '</span>' +
-            ((a.status === 'UNDER_REVIEW' || a.status === 'INTERVIEW') ? '<button onclick="withdraw(\'' + a.applicationId + '\')" class="btn">Retirer</button>' : '') + '</div></div>' +
-            (a.status === 'INTERVIEW' && a.interviewAt ? '<div class="mt-3 text-sm text-indigo-700 font-semibold">Entretien le ' + fmtDate(a.interviewAt) + (a.interviewLocation ? ' · ' + esc(a.interviewLocation) : '') + '</div>' : '') +
-            stepper(a.status) + '</div>').join('');
+          apps.map(a => {
+            const accent = { ACCEPTED: 'border-l-emerald-500', REJECTED: 'border-l-rose-400', INTERVIEW: 'border-l-indigo-500' }[a.status] || 'border-l-slate-300';
+            const initial = esc((a.companyName || '?').trim().charAt(0).toUpperCase());
+            const canWithdraw = a.status === 'UNDER_REVIEW' || a.status === 'INTERVIEW';
+            return '<article class="p-5 rounded-2xl border border-slate-200 border-l-4 ' + accent + ' bg-white shadow-sm">' +
+              '<div class="flex items-start justify-between gap-4 flex-wrap">' +
+                '<div class="flex items-center gap-3 min-w-0">' +
+                  '<div class="w-10 h-10 rounded-xl bg-slate-900 text-white font-bold flex items-center justify-center shrink-0">' + initial + '</div>' +
+                  '<div class="min-w-0"><div class="font-bold text-slate-900 truncate">' + esc(a.jobTitle) + '</div>' +
+                  '<div class="text-sm text-slate-500 truncate">' + esc(a.companyName) + '</div></div>' +
+                '</div>' +
+                '<div class="flex items-center gap-2">' +
+                  '<span class="sq-badge ' + (STATUS_BADGE[a.status] || 'sq-badge-neutral') + '">' + (STATUS_TEXT[a.status] || a.status) + '</span>' +
+                  (canWithdraw ? '<button onclick="withdraw(\'' + a.applicationId + '\')" class="btn">Retirer</button>' : '') +
+                '</div>' +
+              '</div>' +
+              (a.status === 'INTERVIEW' && a.interviewAt ? '<div class="mt-3 px-3 py-2 rounded-lg bg-indigo-50 text-sm text-indigo-700 font-semibold">Entretien le ' + fmtDate(a.interviewAt) + (a.interviewLocation ? ' · ' + esc(a.interviewLocation) : '') + '</div>' : '') +
+              '<div class="mt-4">' + stepper(a.status) + '</div>' +
+            '</article>';
+          }).join('');
       } catch (e) { box.innerHTML = '<div class="sq-empty">Candidatures indisponibles.</div>'; }
     }
     async function applyToJob(jobId) {

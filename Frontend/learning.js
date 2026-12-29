@@ -119,9 +119,9 @@ function bindActions(actions) {
 // ---------------------------------------------------------------- en-tête commun
 function renderHeader() {
   const page = location.pathname.split('/').pop();
-  const link = (href, label, pages = [href]) => '<a href="' + href + '" class="px-3 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap ' +
-    (pages.includes(page) ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100') + '">' + label + '</a>';
-  const home = isAdmin ? 'dashboard-admin.html' : roles.includes('ROLE_RECRUITER') ? 'dashboard-recruiter.html' : 'dashboard-student.html';
+  // Seul l'élément de la page en cours apparaît dans la barre ; les autres sections sont accessibles par la flèche de retour
+  const link = (href, label, pages = [href]) => !pages.includes(page) ? '' : '<a href="' + href + '" class="px-3 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap bg-indigo-50 text-indigo-700">' + label + '</a>';
+  const home = isAdmin ? 'dashboard-admin.html' : roles.includes('ROLE_RECRUITER') ? 'dashboard-recruiter.html' : roles.includes('ROLE_INSTRUCTOR') ? 'dashboard-instructor.html' : 'dashboard-student.html';
   const header = document.createElement('header');
   header.className = 'sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200';
   header.innerHTML =

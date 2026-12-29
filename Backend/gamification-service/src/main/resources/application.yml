@@ -10,6 +10,15 @@ spring:
     password: ${DB_PASSWORD:password}
   jpa:
     open-in-view: false
+  # E-mails envoyés directement (comme auth-service) : nouveau quiz publié
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
     hibernate:
       ddl-auto: update
   rabbitmq:
@@ -57,6 +66,8 @@ gamification:
     course-completed-routing-key: course.completed
     # Rappel « il reste un jour » pour un quiz : consommé par notification-service (e-mail aux étudiants)
     quiz-reminder-routing-key: quiz.reminder.due
+    # Quiz publié : consommé par notification-service (alerte dans le site pour chaque étudiant)
+    quiz-published-routing-key: quiz.published
 
 # Seance 5 : decouverte de services. Le service s'enregistre sous le nom GAMIFICATION-SERVICE ;
 # la gateway le joint via lb://gamification-service. Mettre EUREKA_ENABLED=false pour le couper.

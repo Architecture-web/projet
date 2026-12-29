@@ -3,16 +3,12 @@ package com.skillquest.gamification.service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
-import com.skillquest.gamification.client.AuthClient;
 import com.skillquest.gamification.config.GamificationProperties;
 import com.skillquest.gamification.domain.Quiz;
-import com.skillquest.gamification.domain.UserProfileGamification;
 import com.skillquest.gamification.messaging.QuizReminderEvent;
 import com.skillquest.gamification.messaging.QuizReminderEvent.Recipient;
 import com.skillquest.gamification.repository.QuizRepository;
-import com.skillquest.gamification.repository.UserProfileRepository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,21 +32,18 @@ public class QuizReminderService {
     private static final Logger log = LoggerFactory.getLogger(QuizReminderService.class);
 
     private final QuizRepository quizRepository;
-    private final UserProfileRepository profileRepository;
-    private final AuthClient authClient;
+    private final StudentDirectory students;
     private final RabbitTemplate rabbitTemplate;
     private final GamificationProperties props;
     private final TransactionTemplate transactionTemplate;
 
     public QuizReminderService(QuizRepository quizRepository,
-                               UserProfileRepository profileRepository,
-                               AuthClient authClient,
+                               StudentDirectory students,
                                RabbitTemplate rabbitTemplate,
                                GamificationProperties props,
                                PlatformTransactionManager transactionManager) {
         this.quizRepository = quizRepository;
-        this.profileRepository = profileRepository;
-        this.authClient = authClient;
+        this.students = students;
         this.rabbitTemplate = rabbitTemplate;
         this.props = props;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
@@ -89,13 +82,8 @@ public class QuizReminderService {
         return notified;
     }
 
-    /** Étudiants joignables : profil gamification, rôle ROLE_STUDENT et adresse e-mail connue. */
     private List<Recipient> studentRecipients() {
-        return profileRepository.findAll().stream()
-                .map(UserProfileGamification::getUserId)
-                .map(authClient::fetchUser)
-                .flatMap(Optional::stream)
-                .filter(u -> u.roles() != null && u.roles().contains("ROLE_STUDENT") && u.email() != null)
+        return students.students().stream()
                 .map(u -> new Recipient(u.id(), u.email(), u.fullName()))
                 .toList();
     }

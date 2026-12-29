@@ -79,6 +79,6 @@ class QuizReminderServiceTest extends IntegrationTestBase {
     private static QuizUpsert quiz(Instant opensAt, Instant closesAt) {
         return new QuizUpsert("c-reminder", "Quiz du jour J", null, 10, List.of(
                 new QuestionUpsert("Q1 ?", List.of(new OptionUpsert("A", true), new OptionUpsert("B", false)))),
-                opensAt, closesAt);
+                opensAt, closesAt, null);
     }
 }

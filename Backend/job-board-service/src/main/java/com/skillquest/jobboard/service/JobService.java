@@ -10,6 +10,9 @@ import java.util.regex.Pattern;
 
 import com.skillquest.jobboard.config.JobBoardProperties;
 import com.skillquest.jobboard.domain.CandidateMatchingProfile;
+import com.skillquest.jobboard.domain.JobApplication;
+import com.skillquest.jobboard.domain.JobNotificationRecord;
+import com.skillquest.jobboard.domain.TalentInvitation;
 import com.skillquest.jobboard.domain.ContractType;
 import com.skillquest.jobboard.domain.JobPosting;
 import com.skillquest.jobboard.domain.ModerationStatus;
@@ -275,6 +278,19 @@ public class JobService {
             jobs.saveAll(expired);
         }
         return expired.size();
+    }
+
+    /**
+     * Supprime une offre avec ses candidatures, ses invitations de talents et ses notifications.
+     * Seul le recruteur propriétaire ou un administrateur peut la supprimer.
+     */
+    public void delete(String jobId, String requesterId, boolean admin) {
+        JobPosting job = getEntity(jobId);
+        assertCanManage(job, requesterId, admin);
+        mongoTemplate.remove(Query.query(Criteria.where("jobPostingId").is(jobId)), JobApplication.class);
+        mongoTemplate.remove(Query.query(Criteria.where("jobId").is(jobId)), TalentInvitation.class);
+        mongoTemplate.remove(Query.query(Criteria.where("jobId").is(jobId)), JobNotificationRecord.class);
+        jobs.delete(job);
     }
 
     /** Seul le recruteur propriétaire de l'offre (ou un administrateur) peut la gérer. */

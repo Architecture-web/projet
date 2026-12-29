@@ -1,6 +1,8 @@
 package com.skillquest.notification.service;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,6 +16,7 @@ import com.skillquest.notification.email.EmailService;
 import com.skillquest.notification.messaging.BadgeUnlockedEvent;
 import com.skillquest.notification.messaging.NotificationDispatchPublisher;
 import com.skillquest.notification.messaging.NotificationDispatchedEvent;
+import com.skillquest.notification.messaging.QuizPublishedMessage;
 import com.skillquest.notification.messaging.UserRegisteredEvent;
 import com.skillquest.notification.realtime.NotificationWebSocketHandler;
 import com.skillquest.notification.repository.NotificationRepository;
@@ -30,6 +33,11 @@ public class NotificationService {
 
     static final String BADGE_TYPE = "BADGE_UNLOCKED";
     static final String BADGE_TITLE = "Nouveau badge débloqué !";
+
+    static final String QUIZ_TYPE = "QUIZ_PUBLISHED";
+    static final String QUIZ_TITLE = "Nouveau quiz disponible";
+    private static final DateTimeFormatter WHEN =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH:mm").withZone(ZoneId.of("Africa/Tunis"));
 
     static final String WELCOME_TYPE = "WELCOME";
     static final String WELCOME_TITLE = "Bienvenue sur SkillQuest !";
@@ -97,6 +105,34 @@ public class NotificationService {
         if (event.email() != null && !event.email().isBlank()) {
             emails.sendDirect(event.email(), WELCOME_TITLE, message);
         }
+    }
+
+    /**
+     * Alerte « nouveau quiz » dans le site, une par étudiant. Pas d'e-mail ici : gamification-service l'envoie déjà.
+     * La clé d'unicité (quiz + étudiant) évite de notifier deux fois le même étudiant pour le même quiz.
+     */
+    public void onQuizPublished(QuizPublishedMessage event) {
+        if (event.quizId() == null || event.recipientUserIds() == null) {
+            throw new IllegalArgumentException("QuizPublishedMessage sans quizId ou destinataires");
+        }
+        StringBuilder message = new StringBuilder("Le quiz « ").append(event.quizTitle())
+                .append(" » vient d'être publié.");
+        if (event.opensAt() != null) {
+            message.append(" Ouverture : ").append(WHEN.format(event.opensAt())).append(" (heure de Tunis).");
+        }
+        Instant at = Instant.now();
+        for (UUID userId : event.recipientUserIds()) {
+            String sourceEventId = "quiz:" + event.quizId() + ":" + userId;
+            if (repository.existsBySourceEventId(sourceEventId)) {
+                continue;
+            }
+            UserNotification saved = repository.save(
+                    new UserNotification(userId, sourceEventId, QUIZ_TYPE, QUIZ_TITLE, message.toString(), at));
+            if (pushLive(userId, saved)) {
+                dispatchPublisher.publish(NotificationDispatchedEvent.websocket(userId.toString(), QUIZ_TITLE));
+            }
+        }
+        log.info("Quiz {} : alerte enregistrée pour {} étudiant(s)", event.quizId(), event.recipientUserIds().size());
     }
 
     public List<NotificationView> history(UUID userId) {

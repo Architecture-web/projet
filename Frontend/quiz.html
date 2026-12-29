@@ -48,8 +48,6 @@
         <div class="flex items-center space-x-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold font-mono">
           <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-600"></i>
           <span id="userXpBadge">… XP</span>
-          <span class="text-amber-400">&bull;</span>
-          <span id="userLevelBadge" class="text-[10px] uppercase">Niv. …</span>
         </div>
         <a href="dashboard-student.html" class="text-slate-600 hover:text-slate-900 font-medium">Mon dashboard</a>
       </div>
@@ -173,7 +171,6 @@
         if (!res.ok) return;
         const p = await res.json();
         $('userXpBadge').textContent = p.totalXP + ' XP';
-        $('userLevelBadge').textContent = 'Niv. ' + p.currentLevel;
       } catch (e) { /* l'en-tête reste vide */ }
     }
 

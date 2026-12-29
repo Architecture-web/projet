@@ -38,6 +38,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** Operations du dashboard administrateur : CRUD des quiz et des badges, certificats, joueurs et XP. */
 @Service
@@ -54,6 +55,7 @@ public class AdminService {
     private final CertificateRepository certificateRepository;
     private final UserProfileRepository profileRepository;
     private final GamificationService gamificationService;
+    private final ApplicationEventPublisher events;
 
     public AdminService(QuizRepository quizRepository,
                         QuizAttemptRepository attemptRepository,
@@ -61,7 +63,8 @@ public class AdminService {
                         UserBadgeRepository userBadgeRepository,
                         CertificateRepository certificateRepository,
                         UserProfileRepository profileRepository,
-                        GamificationService gamificationService) {
+                        GamificationService gamificationService,
+                        ApplicationEventPublisher events) {
         this.quizRepository = quizRepository;
         this.attemptRepository = attemptRepository;
         this.badgeRepository = badgeRepository;
@@ -69,6 +72,7 @@ public class AdminService {
         this.certificateRepository = certificateRepository;
         this.profileRepository = profileRepository;
         this.gamificationService = gamificationService;
+        this.events = events;
     }
 
     // ------------------------------------------------------------ quiz
@@ -87,9 +91,12 @@ public class AdminService {
     public AdminQuizView createQuiz(QuizUpsert request) {
         checkWindow(request);
         Quiz quiz = new Quiz(request.courseId().trim(), request.title().trim(), request.description(), xp(request));
+        quiz.attachToModule(moduleIdOf(request));
         quiz.schedule(request.opensAt(), request.closesAt());
         quiz.replaceQuestions(toQuestions(request.questions()));
-        return toView(quizRepository.save(quiz));
+        Quiz saved = quizRepository.save(quiz);
+        events.publishEvent(new QuizPublishedEvent(saved.getId(), saved.getTitle(), saved.getOpensAt(), saved.getClosesAt()));
+        return toView(saved);
     }
 
     @Transactional
@@ -97,6 +104,7 @@ public class AdminService {
         checkWindow(request);
         Quiz quiz = requireQuiz(id);
         quiz.update(request.courseId().trim(), request.title().trim(), request.description(), xp(request));
+        quiz.attachToModule(moduleIdOf(request));
         quiz.schedule(request.opensAt(), request.closesAt());
         quiz.replaceQuestions(toQuestions(request.questions()));
         return toView(quizRepository.save(quiz));
@@ -206,6 +214,10 @@ public class AdminService {
         return badgeRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Badge " + id + " not found"));
     }
 
+    private static String moduleIdOf(QuizUpsert request) {
+        return request.moduleId() == null || request.moduleId().isBlank() ? null : request.moduleId().trim();
+    }
+
     private static int xp(QuizUpsert request) {
         return request.xpReward() == null ? 20 : request.xpReward();
     }
@@ -243,7 +255,7 @@ public class AdminService {
                         .map(o -> new AdminOptionView(o.getId(), o.getText(), o.isCorrect())).toList()))
                 .toList();
         return new AdminQuizView(quiz.getId(), quiz.getCourseId(), quiz.getTitle(), quiz.getDescription(),
-                quiz.getXpReward(), questions, quiz.getOpensAt(), quiz.getClosesAt(), quiz.getReminderSentAt());
+                quiz.getXpReward(), questions, quiz.getOpensAt(), quiz.getClosesAt(), quiz.getReminderSentAt(), quiz.getModuleId());
     }
 
     private static BadgeResponse toResponse(Badge b) {

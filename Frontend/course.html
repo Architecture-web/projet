@@ -49,12 +49,25 @@
         course = await courseApi('/' + enc(courseId));
         document.title = course.title + ' — SkillQuest';
         await loadProgress();
+        await loadActivity();
         if (!lessons().some(l => l.lessonId === selectedId)) {
           selectedId = (progress && progress.nextLessonId) || (lessons()[0] || {}).lessonId;
         }
         render();
         if (canEdit()) loadLearners();
       } catch (err) { showError(err); $('head').innerHTML = ''; }
+    }
+
+    let mySubmissions = [], courseQuizzes = [];
+
+    /** Soumissions de l'étudiant et quiz du cours, affichés dans chaque module. */
+    async function loadActivity() {
+      const [subs, quizzes] = await Promise.all([
+        sandboxApi('/submissions').catch(() => []),
+        api(GAMIFICATION_API, '/api/quizzes').catch(() => []),
+      ]);
+      mySubmissions = Array.isArray(subs) ? subs : [];
+      courseQuizzes = Array.isArray(quizzes) ? quizzes.filter(q => q.courseId === courseId) : [];
     }
 
     async function loadProgress() {
@@ -87,10 +100,14 @@
     function renderProgress() {
       const p = progress;
       if (!course.isPublished || (canEdit() && !p)) { $('progressBox').innerHTML = ''; return; }
+      const next = p && p.nextLessonId && lessons().find(l => l.lessonId === p.nextLessonId);
       $('progressBox').innerHTML = p
-        ? '<div class="card-clean p-5"><div class="flex items-center gap-3 mb-3"><strong class="text-sm">Ma progression</strong>' +
-          '<span class="text-xs text-slate-500">' + p.completedLessons + ' / ' + p.totalLessons + ' leçons</span>' +
-          (p.completedAt ? badge('ok', 'Cours terminé le ' + fmtDay(p.completedAt)) : '') + '<strong class="ml-auto">' + p.percent + ' %</strong></div>' + progressBar(p.percent) +
+        ? '<div class="card-clean p-5">' +
+          '<div class="flex items-center justify-between gap-2"><h3 class="font-bold text-sm text-slate-900 truncate">' + esc(course.title) + '</h3>' +
+          '<strong class="text-sm">' + p.percent + ' %</strong></div>' +
+          '<div class="my-3">' + progressBar(p.percent) + '</div>' +
+          '<p class="text-xs text-slate-500 truncate">' + p.completedLessons + ' / ' + p.totalLessons + ' leçons' +
+          (p.completedAt ? ' · Terminé le ' + fmtDay(p.completedAt) : (next ? ' · À suivre : ' + esc(next.title) : '')) + '</p>' +
           '<div class="flex items-center justify-between text-xs text-slate-500 mt-3"><span>Inscrit le ' + fmtDay(p.enrolledAt) + '</span>' +
           '<button type="button" class="underline hover:text-slate-900" data-action="unenroll">Se désinscrire</button></div><div id="certificate"></div></div>'
         : '<div class="card-clean p-5 flex items-center justify-between gap-4 flex-wrap"><div><strong class="text-sm">Inscrivez-vous pour suivre ce cours</strong>' +
@@ -114,12 +131,31 @@
         return;
       }
       const mark = s => !s ? '' : s.completed ? '<span class="text-emerald-600 font-bold" title="Terminée">✓</span>' : s.locked ? '<span title="Verrouillée">🔒</span>' : '<span class="text-slate-400" title="À faire">○</span>';
+      const lastSubmission = exerciseId => mySubmissions
+        .filter(s => s.exerciseId === exerciseId)
+        .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))[0];
+      const activityRow = (label, right) => '<div class="flex items-center gap-2 px-3 py-1 text-[11px] text-slate-500"><span class="truncate">' + label + '</span><span class="ml-auto whitespace-nowrap">' + right + '</span></div>';
+      const quizRow = q => activityRow('? ' + esc(q.title), q.bestScore == null
+        ? '<span class="text-slate-400">non passé</span>' : '<strong class="text-slate-700">' + q.bestScore + ' %</strong>');
+      const moduleActivity = m => {
+        const rows = m.lessons.filter(l => l.exerciseRefId).map(l => {
+          const s = lastSubmission(l.exerciseRefId);
+          return activityRow('✎ ' + esc(l.title), s
+            ? badge(...(STATUSES[s.status] || ['info', s.status])) + ' <strong class="text-slate-700">' + (s.score ?? 0) + '/' + (s.maxScore ?? '—') + '</strong>'
+            : '<span class="text-slate-400">aucune soumission</span>');
+        });
+        courseQuizzes.filter(q => q.moduleId === m.moduleId).forEach(q => rows.push(quizRow(q)));
+        return rows.length ? '<div class="mt-1 mb-2 pt-1 border-t border-dashed border-slate-100">' + rows.join('') + '</div>' : '';
+      };
+      const courseLevelQuizzes = courseQuizzes.filter(q => !q.moduleId);
       $('content').innerHTML = '<aside class="card-clean p-4"><h2 class="sq-title mb-2">Plan du cours</h2>' + course.modules.map(m =>
         '<div class="side-group">' + m.orderIndex + '. ' + esc(m.title) + '</div>' + (m.lessons.map(l => {
           const s = stateOf(l.lessonId);
           return '<button type="button" class="lesson ' + (l.lessonId === selectedId ? 'active ' : '') + (s && s.locked ? 'locked' : '') + '" data-action="select" data-id="' + esc(l.lessonId) + '">' + mark(s) +
             '<span class="flex-1">' + esc(l.title) + '</span><span class="text-[11px] text-slate-400">' + LESSON_TYPES[l.type] + (l.durationMinutes ? ' · ' + l.durationMinutes + ' min' : '') + '</span></button>';
-        }).join('') || '<p class="text-xs text-slate-400 px-3">Aucune leçon</p>')).join('') + '</aside>' +
+        }).join('') || '<p class="text-xs text-slate-400 px-3">Aucune leçon</p>') + moduleActivity(m)).join('') +
+        (courseLevelQuizzes.length ? '<div class="side-group">Quiz du cours</div>' + courseLevelQuizzes.map(quizRow).join('') : '') +
+        '</aside>' +
         '<article class="card-clean p-6 lg:col-span-2 min-w-0">' + lessonView(lessons().find(l => l.lessonId === selectedId)) + '</article>';
     }
 

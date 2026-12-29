@@ -45,6 +45,8 @@ public class SecurityConfig {
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/users/**").authenticated()
+                // Administration des comptes : réservée aux administrateurs
+                .requestMatchers("/api/auth/admin/**").hasAuthority("ROLE_ADMIN")
                 // Inscription, connexion et pages web
                 .anyRequest().permitAll()
             );

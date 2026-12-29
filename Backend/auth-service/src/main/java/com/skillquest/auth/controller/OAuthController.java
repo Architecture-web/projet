@@ -82,6 +82,7 @@ public class OAuthController {
         Set<String> roles = authResponse.getRoles() != null ? authResponse.getRoles() : Set.of();
         String targetPage = roles.contains("ROLE_ADMIN") ? "/dashboard-admin.html"
             : roles.contains("ROLE_RECRUITER") ? "/dashboard-recruiter.html"
+            : roles.contains("ROLE_INSTRUCTOR") ? "/dashboard-instructor.html"
             : "/dashboard-student.html";
 
         String redirectUrl = targetPage + "?oauth_success=true"

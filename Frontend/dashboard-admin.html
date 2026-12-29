@@ -79,9 +79,8 @@
       <nav id="app-nav" class="hidden flex-col gap-0.5">
         <div class="side-group">Modules</div>
         <button class="side-item" data-mod="auth" onclick="showModule('auth')">Auth &amp; Identité</button>
-        <button class="side-item" data-mod="cours" onclick="location.href='courses.html'">Cours</button>
-        <button class="side-item" data-mod="sandbox" onclick="location.href='sandbox.html'">Exercices de code</button>
-        <button class="side-item" data-mod="evenements" onclick="showModule('evenements')">Événements</button>
+        <button class="side-item" data-mod="cours" onclick="showModule('cours')">Cours</button>
+        <button class="side-item" data-mod="sandbox" onclick="showModule('sandbox')">Exercices de code</button>
         <div class="side-group">Gamification</div>
         <button class="side-item sub" data-tab="quizzes" onclick="showTab('quizzes')">Quiz &amp; questions</button>
         <button class="side-item sub" data-tab="quizstats" onclick="showTab('quizstats')">Statistiques quiz</button>
@@ -106,10 +105,10 @@
 
     <div id="app" class="hidden">
       <section id="overview" class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-        <div class="card-clean p-5"><div class="kpi-label">Quiz</div><div class="kpi-value" id="kQuiz">—</div><div class="kpi-sub">quiz créés</div></div>
-        <div class="card-clean p-5"><div class="kpi-label">Joueurs</div><div class="kpi-value" id="kPlayers">—</div><div class="kpi-sub">inscrits au jeu</div></div>
-        <div class="card-clean p-5"><div class="kpi-label">Certificats</div><div class="kpi-value" id="kCerts">—</div><div class="kpi-sub">délivrés</div></div>
-        <div class="card-clean p-5"><div class="kpi-label">Offres à valider</div><div class="kpi-value" id="kOffers">—</div><div class="kpi-sub">en attente de l'administrateur</div></div>
+        <div class="sq-kpi"><div class="kpi-label">Quiz</div><div class="kpi-value" id="kQuiz">—</div><div class="kpi-sub">quiz créés</div></div>
+        <div class="sq-kpi ok"><div class="kpi-label">Joueurs</div><div class="kpi-value" id="kPlayers">—</div><div class="kpi-sub">inscrits au jeu</div></div>
+        <div class="sq-kpi"><div class="kpi-label">Certificats</div><div class="kpi-value" id="kCerts">—</div><div class="kpi-sub">délivrés</div></div>
+        <div class="sq-kpi warn"><div class="kpi-label">Offres à valider</div><div class="kpi-value" id="kOffers">—</div><div class="kpi-sub">en attente de l'administrateur</div></div>
       </section>
 
       <div id="gamifTabs" class="hidden">
@@ -129,7 +128,15 @@
         </div>
         <div class="flex flex-wrap gap-2 mb-5">
           <button data-job="valid" onclick="showJobTab('valid')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold">Validation des offres</button>
+          <button data-job="all" onclick="showJobTab('all')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold">Toutes les offres</button>
           <button data-job="stats" onclick="showJobTab('stats')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold">Statistiques</button>
+        </div>
+
+        <div id="jobTab-all" class="hidden">
+          <h3 class="font-semibold mb-2">Toutes les offres</h3>
+          <p class="text-xs text-slate-500 mb-2">Offres en attente, approuvées ou refusées. Vous pouvez les voir, les modifier ou les supprimer.</p>
+          <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
+            <th>Entreprise</th><th>Poste</th><th>Lieu</th><th>Contrat</th><th>Statut</th><th>Publiée le</th><th></th></tr></thead><tbody id="jobAllRows"></tbody></table></div>
         </div>
 
         <div id="jobTab-valid">
@@ -157,6 +164,34 @@
         <p class="text-sm text-slate-600 mt-3">Ce module est développé par un autre membre de l'équipe. Son interface d'administration sera branchée ici.</p>
       </section>
 
+      <section id="tab-auth" class="tab hidden">
+        <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+          <div>
+            <h2 class="sq-title">Auth &amp; Identité : comptes</h2>
+            <p class="sq-subtitle">Tous les comptes de la plateforme, leurs rôles et leur statut. Suspendre un compte bloque sa connexion.</p>
+          </div>
+          <input id="authSearch" type="search" placeholder="Rechercher (nom ou e-mail)" oninput="renderAuthUsers()" class="border border-slate-200 rounded-lg px-3 py-2 text-sm w-64">
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+          <div class="card-clean p-4"><div class="kpi-label">Comptes</div><div id="authKpiTotal" class="kpi-value">0</div></div>
+          <div class="card-clean p-4"><div class="kpi-label">Actifs</div><div id="authKpiActive" class="kpi-value">0</div></div>
+          <div class="card-clean p-4"><div class="kpi-label">Suspendus</div><div id="authKpiSuspended" class="kpi-value">0</div></div>
+          <div class="card-clean p-4"><div class="kpi-label">Administrateurs</div><div id="authKpiAdmins" class="kpi-value">0</div></div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="text-left text-xs text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="py-2 pr-3">Nom</th><th class="py-2 pr-3">E-mail</th><th class="py-2 pr-3">Connexion</th>
+                <th class="py-2 pr-3">Rôles</th><th class="py-2 pr-3">Statut</th><th class="py-2 pr-3">E-mail vérifié</th>
+                <th class="py-2 pr-3">Signalements</th><th class="py-2 pr-3">Créé le</th><th class="py-2"></th>
+              </tr>
+            </thead>
+            <tbody id="authUsersBody"></tbody>
+          </table>
+        </div>
+      </section>
+
       <section id="tab-quizstats" class="tab hidden">
         <div class="mb-5">
           <h2 class="sq-title">Statistiques des quiz</h2>
@@ -164,6 +199,46 @@
         </div>
         <div id="quizStatsGrid" class="grid md:grid-cols-2 gap-5"><div class="sq-empty">Chargement…</div></div>
         <div id="donutTip"></div>
+      </section>
+
+      <section id="tab-exercises" class="tab hidden">
+        <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+          <div>
+            <h2 class="font-bold text-lg">Exercices de code</h2>
+            <p class="text-xs text-slate-500">Les exercices sont des leçons de type exercice dans les cours. Les cas de test se gèrent ici, le contenu dans le studio du cours.</p>
+          </div>
+          <a class="btn" href="sandbox.html">Ouvrir le sandbox</a>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+          <div class="card-clean p-5"><div class="kpi-label">Exercices</div><div class="kpi-value" id="exKpiTotal">—</div></div>
+          <div class="card-clean p-5"><div class="kpi-label">Dans des cours publiés</div><div class="kpi-value" id="exKpiPublished">—</div></div>
+          <div class="card-clean p-5"><div class="kpi-label">Soumissions</div><div class="kpi-value" id="exKpiSubmissions">—</div></div>
+          <div class="card-clean p-5"><div class="kpi-label">Sans cas de test</div><div class="kpi-value" id="exKpiNoTests">—</div></div>
+        </div>
+        <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
+          <th>Exercice</th><th>Cours</th><th>Points</th><th>Soumissions</th><th>Réussite</th><th></th></tr></thead><tbody id="exerciseRows"></tbody></table></div>
+      </section>
+
+      <section id="tab-courses" class="tab hidden">
+        <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+          <div>
+            <h2 class="font-bold text-lg">Gestion des cours</h2>
+            <p class="text-xs text-slate-500">Créez, modifiez, publiez et supprimez les cours. Les modules et leçons se gèrent dans le studio.</p>
+          </div>
+          <button class="btn btn-primary" onclick="openCourseEditor()">+ Nouveau cours</button>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+          <div class="card-clean p-5"><div class="kpi-label">Cours</div><div class="kpi-value" id="courseKpiTotal">—</div></div>
+          <div class="card-clean p-5"><div class="kpi-label">Publiés</div><div class="kpi-value" id="courseKpiPublished">—</div></div>
+          <div class="card-clean p-5"><div class="kpi-label">Brouillons</div><div class="kpi-value" id="courseKpiDraft">—</div></div>
+          <div class="card-clean p-5"><div class="kpi-label">Leçons au total</div><div class="kpi-value" id="courseKpiLessons">—</div></div>
+        </div>
+        <div class="card-clean p-4 mb-4 flex flex-wrap gap-3 items-end">
+          <div class="flex-1 min-w-[200px]"><label class="label">Rechercher</label><input id="courseSearch" class="field" placeholder="Titre ou identifiant" oninput="renderAdminCourses()"></div>
+          <div class="w-48"><label class="label">Statut</label><select id="courseStatus" class="field" onchange="renderAdminCourses()"><option value="">Tous</option><option value="PUBLISHED">Publiés</option><option value="DRAFT">Brouillons</option></select></div>
+        </div>
+        <div class="card-clean overflow-x-auto"><table class="grid-table"><thead><tr>
+          <th>Cours</th><th>Niveau</th><th>Modules</th><th>Leçons</th><th>Statut</th><th></th></tr></thead><tbody id="courseRows"></tbody></table></div>
       </section>
 
       <section id="tab-quizzes" class="tab">
@@ -374,8 +449,8 @@
     let currentTab = 'quizzes';
     const MODULES = {
       auth: ['Auth & Identité', 'Sabri Boualegui'],
-      cours: ['Cours (avec recherche et avis)', 'Yassine'],
-      evenements: ['Événements et webinaires', 'Rayen'],
+      cours: ['Gestion des cours', 'Yassine'],
+      sandbox: ['Exercices de code', 'Yassine'],
       recrutement: ['Job Board & Recruitment', 'Aziz Bettaieb'],
       communaute: ['Community', 'Anas'],
       sondages: ['Sondages et satisfaction', 'Maimoune'],
@@ -386,7 +461,7 @@
     let currentJobTab = 'valid';
     function showJobTab(name) {
       currentJobTab = name;
-      ['valid', 'stats'].forEach(n => {
+      ['valid', 'all', 'stats'].forEach(n => {
         document.getElementById('jobTab-' + n).classList.toggle('hidden', n !== name);
         const btn = document.querySelector('[data-job="' + n + '"]');
         btn.classList.toggle('bg-white', n !== name);
@@ -394,6 +469,7 @@
         btn.classList.toggle('text-white', n === name);
       });
       if (name === 'valid') loadRecruitment();
+      if (name === 'all') loadAllJobs();
       if (name === 'stats') loadJobStats();
     }
     async function jobApi(path, options = {}) {
@@ -446,9 +522,352 @@
       });
     }
 
+    // ---------------------------------------------------------------- toutes les offres : voir, modifier, supprimer
+    let allJobs = [];
+    const JOB_STATUS_BADGE = { PENDING: ['sq-badge-warn', 'En attente'], APPROVED: ['sq-badge-ok', 'Approuvée'], REJECTED: ['sq-badge-danger', 'Refusée'] };
+    const CONTRACT_OPTIONS = ['CDI', 'CDD', 'INTERNSHIP', 'PFE', 'APPRENTICESHIP', 'FREELANCE'];
+    const WORKMODE_OPTIONS = { ON_SITE: 'Sur site', HYBRID: 'Hybride', REMOTE: 'À distance' };
+
+    async function loadAllJobs() {
+      await guarded(async () => {
+        allJobs = await jobApi('/api/jobs/review');
+        $('jobAllRows').innerHTML = allJobs.length === 0
+          ? '<tr><td colspan="7" class="text-slate-400">Aucune offre.</td></tr>'
+          : allJobs.map(j => {
+              const [cls, label] = JOB_STATUS_BADGE[j.moderationStatus] || ['sq-badge-neutral', j.moderationStatus];
+              return '<tr><td class="font-semibold">' + esc(j.companyName) + '</td><td>' + esc(j.jobTitle) + '</td>' +
+                '<td>' + esc(j.location || '') + '</td><td>' + esc(j.contractType || '') + '</td>' +
+                '<td><span class="sq-badge ' + cls + '">' + label + '</span>' +
+                  (j.moderationStatus === 'APPROVED' ? (j.open ? ' <span class="text-xs text-emerald-700">ouverte</span>' : ' <span class="text-xs text-slate-500">fermée</span>') : '') + '</td>' +
+                '<td>' + (j.postedAt ? new Date(j.postedAt).toLocaleDateString('fr-FR') : '') + '</td>' +
+                '<td class="text-right whitespace-nowrap">' +
+                  '<button class="btn" onclick="viewJob(\'' + j.id + '\')">Voir</button> ' +
+                  '<button class="btn" onclick="editJob(\'' + j.id + '\')">Modifier</button> ' +
+                  '<button class="btn btn-danger" onclick="deleteJob(\'' + j.id + '\')">Supprimer</button></td></tr>';
+            }).join('');
+      });
+    }
+
+    async function viewJob(id) {
+      const j = allJobs.find(x => x.id === id);
+      if (!j) return;
+      await guarded(async () => {
+        const apps = await jobApi('/api/jobs/' + id + '/applications').catch(() => []);
+        const row = (label, value) => '<div class="flex gap-2"><span class="w-40 shrink-0 text-slate-500">' + label + '</span><span class="font-medium">' + value + '</span></div>';
+        const skills = (j.requiredSkills || []).map(s => '<span class="sq-badge sq-badge-info mr-1">' + esc(s) + '</span>').join('') || '—';
+        openModal(j.jobTitle,
+          '<div class="space-y-2 text-sm">' +
+            row('Entreprise', esc(j.companyName)) +
+            row('Lieu', esc(j.location || '—')) +
+            row('Contrat', esc(j.contractType || '—')) +
+            row('Mode de travail', esc(WORKMODE_OPTIONS[j.workMode] || j.workMode || '—')) +
+            row('XP minimum', (j.minimumRequiredXP ?? 0) + ' XP') +
+            row('Date limite', esc(j.applicationDeadline || '—')) +
+            row('Statut', esc((JOB_STATUS_BADGE[j.moderationStatus] || [])[1] || j.moderationStatus)) +
+            (j.rejectionReason ? row('Motif du refus', esc(j.rejectionReason)) : '') +
+            row('Candidatures', apps.length) +
+            row('Compétences', skills) +
+            '<div class="pt-3"><div class="text-slate-500 mb-1">Description</div><div class="whitespace-pre-line">' + esc(j.description || '—') + '</div></div>' +
+          '</div>');
+      });
+    }
+
+    function editJob(id) {
+      const j = allJobs.find(x => x.id === id);
+      if (!j) return;
+      const field = (label, input) => '<div><label class="label">' + label + '</label>' + input + '</div>';
+      openModal('Modifier l\'offre',
+        '<div class="grid grid-cols-2 gap-3">' +
+          field('Poste', '<input id="jeTitle" class="field" value="' + esc(j.jobTitle) + '">') +
+          field('Entreprise', '<input id="jeCompany" class="field" value="' + esc(j.companyName) + '">') +
+          field('Lieu', '<input id="jeLocation" class="field" value="' + esc(j.location || '') + '">') +
+          field('Contrat', '<select id="jeContract" class="field">' + CONTRACT_OPTIONS.map(c => '<option' + (c === j.contractType ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>') +
+          field('Mode de travail', '<select id="jeWorkMode" class="field">' + Object.entries(WORKMODE_OPTIONS).map(([k, v]) => '<option value="' + k + '"' + (k === j.workMode ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>') +
+          field('XP minimum', '<input id="jeXP" type="number" min="0" class="field" value="' + (j.minimumRequiredXP ?? 0) + '">') +
+          field('Date limite', '<input id="jeDeadline" type="date" class="field" value="' + esc(j.applicationDeadline || '') + '">') +
+          '<div class="col-span-2">' + field('Compétences (séparées par des virgules)', '<input id="jeSkills" class="field" value="' + esc((j.requiredSkills || []).join(', ')) + '">') + '</div>' +
+          '<div class="col-span-2">' + field('Description', '<textarea id="jeDescription" rows="5" class="field">' + esc(j.description || '') + '</textarea>') + '</div>' +
+        '</div>' +
+        '<p class="text-xs text-slate-500 mt-3">L\'offre garde son statut. Une modification d\'un recruteur la remet en validation ; ici, c\'est vous qui la modifiez.</p>' +
+        '<div class="flex justify-end gap-2 mt-4"><button class="btn" onclick="closeModal()">Annuler</button>' +
+        '<button class="btn btn-primary" onclick="saveJob(\'' + id + '\')">Enregistrer</button></div>');
+    }
+
+    async function saveJob(id) {
+      const body = {
+        title: $('jeTitle').value.trim(),
+        companyName: $('jeCompany').value.trim(),
+        location: $('jeLocation').value.trim(),
+        contractType: $('jeContract').value,
+        workMode: $('jeWorkMode').value,
+        minimumXP: Math.max(0, parseInt($('jeXP').value, 10) || 0),
+        applicationDeadline: $('jeDeadline').value || null,
+        requiredSkills: $('jeSkills').value.split(',').map(s => s.trim()).filter(Boolean),
+        description: $('jeDescription').value.trim(),
+      };
+      if (!body.title || !body.companyName || !body.location || !body.description || body.requiredSkills.length === 0) {
+        toast('Poste, entreprise, lieu, description et au moins une compétence sont obligatoires.', false);
+        return;
+      }
+      await guarded(async () => {
+        await jobApi('/api/jobs/' + id, { method: 'PUT', body: JSON.stringify(body) });
+        toast('Offre modifiée');
+        closeModal();
+        loadAllJobs();
+      });
+    }
+
+    async function deleteJob(id) {
+      const j = allJobs.find(x => x.id === id);
+      if (!confirm('Supprimer l\'offre « ' + (j ? j.jobTitle : '') + ' » ? Ses candidatures et invitations seront supprimées aussi. Action irréversible.')) return;
+      await guarded(async () => {
+        await jobApi('/api/jobs/' + id, { method: 'DELETE' });
+        toast('Offre supprimée');
+        loadAllJobs();
+      });
+    }
+
+    // ---------------------------------------------------------------- module Auth & Identité : comptes (service auth, port 8081)
+    let authUsers = [];
+
+    async function loadAuthUsers() {
+      $('authUsersBody').innerHTML = '<tr><td colspan="9" class="p-4 text-center text-slate-400">Chargement…</td></tr>';
+      try {
+        const res = await Session.authFetch(AUTH_API + '/api/auth/admin/users');
+        if (res.status === 403) throw new Error('Action réservée aux administrateurs.');
+        if (!res.ok) throw new Error('Erreur ' + res.status + ' : service auth indisponible ?');
+        authUsers = await res.json();
+      } catch (e) {
+        $('authUsersBody').innerHTML = '<tr><td colspan="9" class="p-4 text-center text-red-600">' + esc(e.message) + '</td></tr>';
+        return;
+      }
+      renderAuthUsers();
+    }
+
+    function renderAuthUsers() {
+      const q = ($('authSearch').value || '').trim().toLowerCase();
+      const rows = authUsers.filter(u => !q || (u.email + ' ' + (u.fullName || '')).toLowerCase().includes(q));
+      $('authKpiTotal').textContent = authUsers.length;
+      $('authKpiActive').textContent = authUsers.filter(u => u.active).length;
+      $('authKpiSuspended').textContent = authUsers.filter(u => !u.active).length;
+      $('authKpiAdmins').textContent = authUsers.filter(u => (u.roles || []).includes('ROLE_ADMIN')).length;
+      if (!rows.length) {
+        $('authUsersBody').innerHTML = '<tr><td colspan="9" class="p-4 text-center text-slate-400">Aucun compte</td></tr>';
+        return;
+      }
+      $('authUsersBody').innerHTML = rows.map(u => `
+        <tr class="border-t border-slate-100">
+          <td class="py-2 pr-3 font-medium">${esc(u.fullName || '—')}</td>
+          <td class="py-2 pr-3 text-slate-600">${esc(u.email)}</td>
+          <td class="py-2 pr-3">${esc(u.provider)}</td>
+          <td class="py-2 pr-3">${(u.roles || []).map(r => `<span class="text-xs bg-slate-100 rounded px-1.5 py-0.5 mr-1">${esc(r.replace('ROLE_', ''))}</span>`).join('')}</td>
+          <td class="py-2 pr-3">${u.active
+            ? '<span class="text-xs text-emerald-700 bg-emerald-50 rounded px-2 py-0.5">Actif</span>'
+            : '<span class="text-xs text-red-700 bg-red-50 rounded px-2 py-0.5">Suspendu</span>'}</td>
+          <td class="py-2 pr-3">${u.emailVerified ? 'Oui' : 'Non'}</td>
+          <td class="py-2 pr-3">${esc(u.reportCount)}</td>
+          <td class="py-2 pr-3 text-slate-500">${fmtDate(u.createdAt)}</td>
+          <td class="py-2 text-right"><button class="btn" onclick="setAuthUserStatus('${esc(u.id)}', ${!u.active})">${u.active ? 'Suspendre' : 'Réactiver'}</button></td>
+        </tr>`).join('');
+    }
+
+    async function setAuthUserStatus(id, active) {
+      if (!active && !confirm('Suspendre ce compte ? Il ne pourra plus se connecter.')) return;
+      try {
+        const res = await Session.authFetch(AUTH_API + '/api/auth/admin/users/' + id + '/status', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ active }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.message || ('Action refusée (erreur ' + res.status + ')'));
+        }
+        toast(active ? 'Compte réactivé' : 'Compte suspendu');
+        await loadAuthUsers();
+      } catch (e) {
+        toast(e.message, false);
+      }
+    }
+
+    // ---------------------------------------------------------------- gestion des cours (CRUD via course-service)
+    const ADMIN_COURSE_API = localStorage.getItem('skillquest_course_api') || 'http://localhost:8080';
+    const DIFFICULTY_LABELS = { BEGINNER: 'Débutant', INTERMEDIATE: 'Intermédiaire', ADVANCED: 'Avancé' };
+    let courseList = [], courseEditor = null;
+
+    /** Appel à course-service ; lève une erreur lisible en cas d'échec. */
+    /** Appel générique à la passerelle (sandbox : /api/exercises, /api/submissions). */
+    async function gatewayCall(path) {
+      const res = await Session.authFetch(ADMIN_COURSE_API + path);
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((body && (body.detail || body.message)) || ('Erreur ' + res.status));
+      return body;
+    }
+
+    let exerciseList = [];
+
+    /** Liste tous les exercices (leçons EXERCISE) de tous les cours, avec leurs statistiques. */
+    async function loadAdminExercises() {
+      try {
+        const page = await courseCall('?size=100');
+        const details = await Promise.all((page.content || []).map(c => courseCall('/' + c.id).catch(() => null)));
+        const entries = details.filter(Boolean).flatMap(c => c.modules.flatMap(m => m.lessons)
+          .filter(l => l.type === 'EXERCISE')
+          .map(l => ({ l, course: c })));
+        exerciseList = await Promise.all(entries.map(async ({ l, course }) => {
+          const [stats, tests] = await Promise.all([
+            gatewayCall('/api/exercises/' + encodeURIComponent(l.exerciseRefId) + '/stats').catch(() => null),
+            gatewayCall('/api/exercises/' + encodeURIComponent(l.exerciseRefId) + '/test-cases').catch(() => []),
+          ]);
+          return { ref: l.exerciseRefId, title: l.title, points: l.points ?? 100, courseId: course.id,
+                   courseTitle: course.title, published: !!course.isPublished, submissions: stats ? stats.totalSubmissions : 0,
+                   successRate: stats ? stats.successRatePercent : null, tests: (tests || []).length };
+        }));
+        renderAdminExercises();
+      } catch (e) { toast(e.message, false); }
+    }
+
+    function renderAdminExercises() {
+      const rows = exerciseList;
+      $('exKpiTotal').textContent = rows.length;
+      $('exKpiPublished').textContent = rows.filter(r => r.published).length;
+      $('exKpiSubmissions').textContent = rows.reduce((sum, r) => sum + r.submissions, 0);
+      $('exKpiNoTests').textContent = rows.filter(r => r.tests === 0).length;
+      $('exerciseRows').innerHTML = rows.length === 0
+        ? '<tr><td colspan="6" class="text-center text-slate-400 py-6">Aucun exercice. Ajoutez une leçon de type « Exercice » dans un cours (studio).</td></tr>'
+        : rows.map(r => '<tr>' +
+          '<td><div class="font-semibold text-slate-900">' + esc(r.title) + '</div>' +
+            '<div class="font-mono text-[11px] text-slate-400">' + esc(r.ref) + '</div>' +
+            (r.tests === 0 ? '<span class="sq-badge sq-badge-warn mt-1">Sans cas de test</span>' : '<span class="text-[11px] text-slate-500">' + r.tests + ' cas de test</span>') + '</td>' +
+          '<td>' + esc(r.courseTitle) + (r.published ? '' : ' <span class="sq-badge sq-badge-warn">Brouillon</span>') + '</td>' +
+          '<td>' + r.points + '</td>' +
+          '<td>' + r.submissions + '</td>' +
+          '<td>' + (r.successRate == null ? '—' : r.successRate + ' %') + '</td>' +
+          '<td class="whitespace-nowrap text-right"><div class="flex justify-end gap-1.5">' +
+          '<a class="btn" href="exercise-tests.html?exercise=' + encodeURIComponent(r.ref) + '">Cas de test</a>' +
+          '<a class="btn" href="course-studio.html?id=' + encodeURIComponent(r.courseId) + '">Contenu</a>' +
+          '<a class="btn btn-primary" href="sandbox.html?exercise=' + encodeURIComponent(r.ref) + '">Coder</a>' +
+          '</div></td></tr>').join('');
+    }
+
+    async function courseCall(path, options = {}) {
+      const headers = {};
+      if (options.body) headers['Content-Type'] = 'application/json';
+      const res = await Session.authFetch(ADMIN_COURSE_API + '/api/courses' + path, { ...options, headers });
+      if (res.status === 204) return null;
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((body && (body.detail || body.message)) || ('Erreur ' + res.status));
+      return body;
+    }
+
+    async function loadAdminCourses() {
+      try {
+        const page = await courseCall('?size=100');
+        courseList = page.content || [];
+        renderAdminCourses();
+      } catch (e) { toast(e.message, false); }
+    }
+
+    function renderAdminCourses() {
+      const q = ($('courseSearch').value || '').trim().toLowerCase();
+      const status = $('courseStatus').value;
+      const rows = courseList.filter(c =>
+        (!q || c.title.toLowerCase().includes(q) || (c.slug || '').toLowerCase().includes(q)) &&
+        (status === '' || (status === 'PUBLISHED') === !!c.isPublished));
+      $('courseKpiTotal').textContent = courseList.length;
+      $('courseKpiPublished').textContent = courseList.filter(c => c.isPublished).length;
+      $('courseKpiDraft').textContent = courseList.filter(c => !c.isPublished).length;
+      $('courseKpiLessons').textContent = courseList.reduce((sum, c) => sum + (c.lessonCount || 0), 0);
+      $('courseRows').innerHTML = rows.length === 0
+        ? '<tr><td colspan="6" class="text-center text-slate-400 py-6">Aucun cours ne correspond.</td></tr>'
+        : rows.map(c => '<tr>' +
+          '<td><div class="font-semibold text-slate-900">' + esc(c.title) + '</div><div class="font-mono text-[11px] text-slate-400">' + esc(c.slug) + '</div></td>' +
+          '<td>' + esc(DIFFICULTY_LABELS[c.difficulty] || c.difficulty) + '</td>' +
+          '<td>' + (c.moduleCount || 0) + '</td><td>' + (c.lessonCount || 0) + '</td>' +
+          '<td>' + (c.isPublished ? '<span class="sq-badge sq-badge-ok">Publié</span>' : '<span class="sq-badge sq-badge-warn">Brouillon</span>') + '</td>' +
+          '<td class="whitespace-nowrap text-right"><div class="flex justify-end gap-1.5">' +
+          '<a class="btn" href="course-studio.html?id=' + encodeURIComponent(c.id) + '">Contenu</a>' +
+          '<button class="btn" onclick="openCourseEditor(\'' + c.id + '\')">Modifier</button>' +
+          (c.isPublished ? '' : '<button class="btn btn-primary" onclick="publishCourse(\'' + c.id + '\')">Publier</button>') +
+          '<button class="btn btn-danger" onclick="deleteCourse(\'' + c.id + '\')">Supprimer</button>' +
+          '</div></td></tr>').join('');
+    }
+
+    function openCourseEditor(id) {
+      const c = id ? courseList.find(x => x.id === id) : null;
+      courseEditor = c
+        ? { id: c.id, title: c.title, slug: c.slug || '', description: c.description || '', difficulty: c.difficulty }
+        : { id: null, title: '', slug: '', description: '', difficulty: 'BEGINNER' };
+      renderCourseEditor();
+      $('modal').classList.remove('hidden');
+    }
+
+    function renderCourseEditor() {
+      const e = courseEditor;
+      $('modalTitle').textContent = e.id ? 'Modifier le cours' : 'Nouveau cours';
+      $('modalBody').innerHTML =
+        '<div class="grid grid-cols-2 gap-3">' +
+        '<div class="col-span-2"><label class="label">Titre</label><input class="field" value="' + esc(e.title) + '" oninput="courseEditor.title=this.value" placeholder="ex. Java pour débutants"></div>' +
+        '<div><label class="label">Identifiant dans l\'adresse (facultatif)</label><input class="field font-mono" value="' + esc(e.slug) + '" oninput="courseEditor.slug=this.value" placeholder="java-pour-debutants"></div>' +
+        '<div><label class="label">Niveau</label><select class="field" onchange="courseEditor.difficulty=this.value">' +
+          Object.entries(DIFFICULTY_LABELS).map(([k, v]) => '<option value="' + k + '"' + (k === e.difficulty ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div>' +
+        '<div class="col-span-2"><label class="label">Description</label><textarea rows="4" class="field" oninput="courseEditor.description=this.value">' + esc(e.description) + '</textarea></div>' +
+        '</div>' +
+        '<div class="flex justify-end gap-2 mt-5"><button class="btn" onclick="closeModal()">Annuler</button>' +
+        '<button class="btn btn-primary" onclick="saveCourse()">' + (e.id ? 'Enregistrer' : 'Créer le cours') + '</button></div>';
+    }
+
+    async function saveCourse() {
+      const e = courseEditor;
+      const title = (e.title || '').trim();
+      if (!title) { toast('Le titre est obligatoire.', false); return; }
+      const body = { title, description: (e.description || '').trim(), difficulty: e.difficulty };
+      const slug = (e.slug || '').trim();
+      if (slug) body.slug = slug;
+      try {
+        await courseCall(e.id ? '/' + e.id : '', { method: e.id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+        toast(e.id ? 'Cours modifié' : 'Cours créé');
+        closeModal();
+        loadAdminCourses();
+      } catch (err) { toast(err.message, false); }
+    }
+
+    async function publishCourse(id) {
+      try { await courseCall('/' + id + '/publish', { method: 'PATCH' }); toast('Cours publié'); loadAdminCourses(); }
+      catch (err) { toast(err.message, false); }
+    }
+
+    async function deleteCourse(id) {
+      const c = courseList.find(x => x.id === id);
+      if (!confirm('Supprimer le cours « ' + (c ? c.title : '') + ' » ? Ses modules, ses leçons et la progression des étudiants seront effacés. Action irréversible.')) return;
+      try { await courseCall('/' + id, { method: 'DELETE' }); toast('Cours supprimé'); loadAdminCourses(); }
+      catch (err) { toast(err.message, false); }
+    }
+
     function showModule(key) {
       const [label, owner] = MODULES[key];
       markSide(key);
+      if (key === 'auth') {
+        document.getElementById('gamifTabs').classList.add('hidden');
+        document.querySelectorAll('.tab').forEach(s => s.classList.add('hidden'));
+        document.getElementById('tab-auth').classList.remove('hidden');
+        loadAuthUsers();
+        return;
+      }
+      if (key === 'sandbox') {
+        document.getElementById('gamifTabs').classList.add('hidden');
+        document.querySelectorAll('.tab').forEach(s => s.classList.add('hidden'));
+        document.getElementById('tab-exercises').classList.remove('hidden');
+        loadAdminExercises();
+        return;
+      }
+      if (key === 'cours') {
+        document.getElementById('gamifTabs').classList.add('hidden');
+        document.querySelectorAll('.tab').forEach(s => s.classList.add('hidden'));
+        document.getElementById('tab-courses').classList.remove('hidden');
+        loadAdminCourses();
+        return;
+      }
       if (key === 'recrutement') {
         document.getElementById('gamifTabs').classList.add('hidden');
         document.querySelectorAll('.tab').forEach(s => s.classList.add('hidden'));
@@ -505,21 +924,63 @@
     function openQuizEditor(id) {
       if (id) {
         const q = quizCache.find(x => x.id === id);
-        editor = { id: q.id, courseId: q.courseId, title: q.title, description: q.description || '', xpReward: q.xpReward,
+        editor = { id: q.id, courseId: q.courseId, moduleId: q.moduleId || '', modules: [], title: q.title, description: q.description || '', xpReward: q.xpReward,
           opensAt: toLocalInput(q.opensAt), closesAt: toLocalInput(q.closesAt),
           questions: q.questions.map(qu => ({ text: qu.text, options: qu.options.map(o => ({ text: o.text, correct: o.correct })) })) };
       } else {
-        editor = { id: null, courseId: '', title: '', description: '', xpReward: 20, opensAt: '', closesAt: '', questions: [blankQuestion()] };
+        editor = { id: null, courseId: '', moduleId: '', modules: [], title: '', description: '', xpReward: 20, opensAt: '', closesAt: '', questions: [blankQuestion()] };
       }
+      editorCourses = null;
       renderEditor();
       $('modal').classList.remove('hidden');
+      loadEditorCourses();
+    }
+
+    const COURSE_BASE = localStorage.getItem('skillquest_course_api') || 'http://localhost:8080';
+
+    let editorCourses = null;
+    /** Cours proposés dans le formulaire de quiz (admin : tous les cours, brouillons inclus). */
+    async function loadEditorCourses() {
+      try {
+        const page = await courseCall('?size=100');
+        editorCourses = page.content || [];
+      } catch (e) { editorCourses = []; toast(e.message, false); }
+      renderEditor();
+    }
+    function courseSelect() {
+      if (editorCourses === null) return '<select class="field" disabled><option>Chargement des cours…</option></select>';
+      const options = editorCourses.map(c => '<option value="' + esc(c.id) + '"' + (c.id === editor.courseId ? ' selected' : '') + '>' +
+        esc(c.title) + (c.isPublished ? '' : ' (brouillon)') + '</option>').join('');
+      return '<select class="field" onchange="editor.courseId=this.value; loadEditorModules()">' +
+        '<option value="">— Choisir un cours —</option>' + options + '</select>';
+    }
+    function moduleOptions() {
+      const list = editor.modules || [];
+      return '<option value="">Tout le cours</option>' + list.map(m => '<option value="' + esc(m.moduleId) + '"' +
+        (m.moduleId === editor.moduleId ? ' selected' : '') + '>' + esc(m.orderIndex + '. ' + m.title) + '</option>').join('');
+    }
+
+    /** Charge les modules du cours saisi pour proposer le rattachement du quiz. */
+    async function loadEditorModules() {
+      const id = (editor.courseId || '').trim();
+      editor.modules = [];
+      if (id) {
+        try {
+          const res = await Session.authFetch(COURSE_BASE + '/api/courses/' + encodeURIComponent(id));
+          if (res.ok) editor.modules = (await res.json()).modules || [];
+        } catch (e) { /* cours introuvable : pas de module proposé */ }
+      }
+      if (!editor.modules.some(m => m.moduleId === editor.moduleId)) editor.moduleId = '';
+      renderEditor();
     }
 
     function renderEditor() {
       $('modalTitle').textContent = editor.id ? 'Modifier le quiz' : 'Nouveau quiz';
       $('modalBody').innerHTML =
         '<div class="grid grid-cols-2 gap-3">' +
-        '<div><label class="label">Identifiant du cours</label><input class="field" value="' + esc(editor.courseId) + '" oninput="editor.courseId=this.value" placeholder="ex. 1"></div>' +
+        '<div><label class="label">Cours</label>' + courseSelect() +
+        '<p class="text-[11px] text-slate-500 mt-1">Choisissez le cours auquel le quiz appartient. Son nom apparaît sur les certificats délivrés après ce cours.</p></div>' +
+        '<div><label class="label">Module du cours (optionnel)</label><select class="field" onchange="editor.moduleId=this.value">' + moduleOptions() + '</select></div>' +
         '<div><label class="label">XP maximale (0-1000)</label><input type="number" min="0" max="1000" class="field" value="' + editor.xpReward + '" oninput="editor.xpReward=+this.value"></div>' +
         '<div class="col-span-2"><label class="label">Titre</label><input class="field" value="' + esc(editor.title) + '" oninput="editor.title=this.value"></div>' +
         '<div class="col-span-2"><label class="label">Description</label><input class="field" value="' + esc(editor.description) + '" oninput="editor.description=this.value"></div>' +
@@ -553,8 +1014,9 @@
     function setCorrect(qi, oi) { editor.questions[qi].options.forEach((o, i) => o.correct = i === oi); }
 
     async function saveQuiz() {
+      if (!(editor.courseId || '').trim()) { toast('Choisissez le cours du quiz.', false); return; }
       await guarded(async () => {
-        const body = { courseId: editor.courseId.trim(), title: editor.title.trim(), description: editor.description.trim(),
+        const body = { courseId: editor.courseId.trim(), moduleId: editor.moduleId || null, title: editor.title.trim(), description: editor.description.trim(),
           xpReward: editor.xpReward, opensAt: toIso(editor.opensAt), closesAt: toIso(editor.closesAt),
           questions: editor.questions.map(q => ({ text: q.text.trim(), options: q.options.map(o => ({ text: o.text.trim(), correct: o.correct })) })) };
         await api(editor.id ? '/api/admin/quizzes/' + editor.id : '/api/admin/quizzes', { method: editor.id ? 'PUT' : 'POST', body: JSON.stringify(body) });

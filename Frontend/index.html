@@ -855,6 +855,15 @@
       setTimeout(() => toast.classList.add('hidden'), 4000);
     }
 
+    /** Page d'accueil d'un utilisateur connecté, selon son rôle. */
+    function dashboardFor(user) {
+      const roles = Array.from((user && user.roles) || []).map(r => String(r).replace('ROLE_', ''));
+      if (roles.includes('ADMIN')) return 'dashboard-admin.html';
+      if (roles.includes('RECRUITER')) return 'dashboard-recruiter.html';
+      if (roles.includes('INSTRUCTOR')) return 'dashboard-instructor.html';
+      return 'dashboard-student.html';
+    }
+
     function updateNavUI() {
       if (!Session.isValid()) {
         localStorage.removeItem('skillquest_user');
@@ -869,7 +878,7 @@
       if (userRaw) {
         try {
           const user = JSON.parse(userRaw);
-          authHeader.classList.add('hidden');
+          authHeader.style.display = 'none';
           userProfile.classList.remove('hidden');
           userProfile.classList.add('flex');
           if (mobileAuth) mobileAuth.innerHTML = `<button onclick="logout()" class="w-full py-2 text-xs font-semibold text-red-600 bg-red-50 rounded-lg">Se déconnecter (${user.fullName || user.email})</button>`;
@@ -887,14 +896,12 @@
           document.getElementById('userRoleBadgeNav').textContent = role;
 
           const dashboardLink = document.getElementById('dashboardNavLink');
-          if (dashboardLink) {
-            dashboardLink.href = (role === 'RECRUITER') ? 'dashboard-recruiter.html' : (role === 'ADMIN') ? 'dashboard-admin.html' : 'dashboard-student.html';
-          }
+          if (dashboardLink) dashboardLink.style.display = 'none';
         } catch(e) {
           localStorage.removeItem('skillquest_user');
         }
       } else {
-        authHeader.classList.remove('hidden');
+        authHeader.style.display = '';
         userProfile.classList.add('hidden');
         userProfile.classList.remove('flex');
         if (mobileAuth) {
@@ -909,11 +916,12 @@
 
     // Gestion de la redirection intelligente
     function performRedirect(data) {
-      const destination = data.redirectUrl || '/dashboard/student';
-      const role = (data.roles && data.roles[0]) ? data.roles[0] : 'ROLE_STUDENT';
-      const isRecruiter = destination.includes('recruiter') || role === 'ROLE_RECRUITER';
-      const isAdmin = role === 'ROLE_ADMIN' || (data.roles || []).includes('ROLE_ADMIN');
-      const targetPage = isAdmin ? 'dashboard-admin.html' : (isRecruiter ? 'dashboard-recruiter.html' : 'dashboard-student.html');
+      const destination = data.redirectUrl || '';
+      const roles = data.roles || [];
+      const isAdmin = roles.includes('ROLE_ADMIN');
+      const isRecruiter = !isAdmin && (roles.includes('ROLE_RECRUITER') || destination.includes('recruiter'));
+      const isInstructor = !isAdmin && !isRecruiter && roles.includes('ROLE_INSTRUCTOR');
+      const targetPage = isAdmin ? 'dashboard-admin.html' : isRecruiter ? 'dashboard-recruiter.html' : isInstructor ? 'dashboard-instructor.html' : 'dashboard-student.html';
 
       showToast(`Connexion validée ! Redirection vers votre espace...`);
       console.log(`[Redirection SkillQuest] Navigation vers : ${targetPage}`);
@@ -1255,6 +1263,11 @@
       updateNavUI();
       checkOAuthUrlParams();
       checkResetLink();
+      // Utilisateur connecté : on ne reste pas sur l'accueil (sauf lien de réinitialisation de mot de passe)
+      const storedUser = localStorage.getItem('skillquest_user');
+      if (storedUser && Session.isValid() && !new URLSearchParams(window.location.search).has('reset_token')) {
+        try { location.replace(dashboardFor(JSON.parse(storedUser))); return; } catch (e) { /* profil illisible : on reste */ }
+      }
     })();
     window.addEventListener('pageshow', e => { if (e.persisted) updateNavUI(); });
   </script>

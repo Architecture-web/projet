@@ -18,8 +18,6 @@
       desc: 'Catalogue de formation, chapitres, suivi d’avancement, avec recherche et avis.', links: [['Catalogue des cours', 'http://localhost:8080/courses.html'], ['Studio', 'http://localhost:8080/course-studio.html']] },
     { id: 'sandbox', name: 'Code Execution & Sandbox', short: 'Sandbox', owner: 'Yassine', port: 8083, db: 'PostgreSQL',
       desc: 'Exécution du code des étudiants dans des conteneurs Docker isolés, tests automatiques et indices.', links: [['Exercices', 'http://localhost:8080/sandbox.html']] },
-    { id: 'events', name: 'Événements et webinaires', short: 'Événements', owner: 'Rayen', port: null, db: null,
-      desc: 'Nouveau module d’événements et de webinaires.', links: [] },
     { id: 'gamif', name: 'Gamification & Certification', short: 'Gamification', owner: 'Aziz Toumi', port: 8084, db: 'PostgreSQL',
       desc: 'Classement, XP, badges et certificats PDF.', links: [['Swagger du module', 'http://localhost:8084/swagger-ui.html']] },
     { id: 'jobs', name: 'Job Board & Recruitment', short: 'Job Board', owner: 'Aziz Bettaieb', port: 8085, db: 'MongoDB', mine: true,

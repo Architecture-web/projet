@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- OpenStreetMap refuse les tuiles et la recherche d'adresse sans Referer : on envoie l'origine seule -->
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Espace recruteur — SkillQuest</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,7 +41,7 @@
       <nav class="hidden md:flex items-center gap-1">
         <a href="#mes-offres" class="nav-link">Mes offres</a>
         <a href="#nouvelle-offre" class="nav-link">Nouvelle offre</a>
-        <a href="#candidatures" class="nav-link">Candidatures</a>
+        <a href="#candidatures" onclick="showAllApplicants(event)" class="nav-link">Candidatures</a>
       </nav>
       <div class="flex items-center gap-3">
         <div class="flex items-center gap-2">
@@ -66,22 +68,22 @@
 
     <!-- ============================ INDICATEURS ============================ -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="card-clean p-5">
+      <div class="sq-kpi">
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Offres déposées</div>
         <div class="stat-value mt-2" id="kTotal">—</div>
         <div class="text-xs text-slate-500 mt-1">au total</div>
       </div>
-      <div class="card-clean p-5">
+      <div class="sq-kpi ok">
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Publiées</div>
         <div class="stat-value mt-2" id="kApproved">—</div>
         <div class="text-xs text-slate-500 mt-1">visibles par les étudiants</div>
       </div>
-      <div class="card-clean p-5">
+      <div class="sq-kpi warn">
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">En validation</div>
         <div class="stat-value mt-2" id="kPending">—</div>
         <div class="text-xs text-slate-500 mt-1">en attente de l'administrateur</div>
       </div>
-      <div class="card-clean p-5">
+      <div class="sq-kpi">
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Ouvertes</div>
         <div class="stat-value mt-2" id="kOpen">—</div>
         <div class="text-xs text-slate-500 mt-1">acceptent encore des candidatures</div>
@@ -305,6 +307,29 @@
       } catch (e) { /* gamification indisponible */ }
       candidateCache[candidateId] = info;
       return info;
+    }
+    // Lien « Candidatures » du menu : liste mes offres avec leur nombre de candidats
+    async function showAllApplicants(event) {
+      if (event) event.preventDefault();
+      const card = document.getElementById('candidatures');
+      const box = document.getElementById('applicants');
+      card.classList.remove('hidden');
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      box.innerHTML = '<p class="text-slate-400 text-sm">Chargement des candidatures…</p>';
+      try {
+        const jobs = await jobApi('/api/jobs/mine');
+        if (jobs.length === 0) {
+          box.innerHTML = '<div class="sq-title mb-2">Candidatures</div><div class="sq-empty">Déposez une offre pour recevoir des candidatures.</div>';
+          return;
+        }
+        const counts = await Promise.all(jobs.map(j => jobApi('/api/jobs/' + j.id + '/applications').then(a => a.length).catch(() => 0)));
+        box.innerHTML = '<h2 class="sq-title mb-1">Candidatures par offre</h2>' +
+          '<p class="sq-subtitle mb-4">Choisissez une offre pour voir ses candidats, puis accepter, refuser ou planifier un entretien (date, heure et lieu).</p>' +
+          jobs.map((j, i) => '<div class="job-row flex items-center justify-between gap-3 mb-2">' +
+            '<div class="min-w-0"><div class="font-semibold text-slate-900 truncate">' + escHtml(j.jobTitle) + '</div>' +
+            '<div class="text-xs text-slate-500">' + counts[i] + ' candidature(s)</div></div>' +
+            '<button onclick="showApplicants(\'' + j.id + '\', ' + escHtml(JSON.stringify(j.jobTitle)) + ')" class="btn btn-primary shrink-0">Voir les candidats</button></div>').join('');
+      } catch (err) { box.innerHTML = '<p class="text-red-600 text-sm">' + escHtml(err.message) + '</p>'; }
     }
     async function showApplicants(jobId, title) {
       const card = document.getElementById('candidatures');

@@ -118,3 +118,31 @@ a { transition: color .15s ease; }
 .kpi-label { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
 .kpi-value { font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; color: #0f172a; margin-top: .35rem; line-height: 1; }
 .kpi-sub { font-size: .75rem; color: #64748b; margin-top: .4rem; }
+
+/* ==========================================================================
+   Espaces connectés (étudiant, recruteur, admin) : en-tête, indicateurs, barre
+   ========================================================================== */
+.sq-hero {
+  position: relative; overflow: hidden; color: #fff; border-radius: 20px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #312e81 100%);
+  box-shadow: var(--sq-shadow-lg);
+}
+.sq-hero::after {
+  content: ""; position: absolute; right: -70px; bottom: -110px; width: 300px; height: 300px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(129, 140, 248, .35), transparent); pointer-events: none;
+}
+.sq-hero .sq-eyebrow { font-size: .7rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #a5b4fc; }
+.sq-hero h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; margin-top: .35rem; }
+.sq-hero p { color: #cbd5e1; font-size: .9rem; margin-top: .5rem; max-width: 42rem; }
+
+.sq-kpi {
+  position: relative; overflow: hidden; background: var(--sq-surface); border: 1px solid var(--sq-line);
+  border-radius: var(--sq-radius); box-shadow: var(--sq-shadow); padding: 1.1rem 1.25rem;
+}
+.sq-kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--sq-accent); }
+.sq-kpi.ok::before { background: #10b981; }
+.sq-kpi.warn::before { background: #f59e0b; }
+.sq-kpi.danger::before { background: #ef4444; }
+.sq-kpi .kpi-value, .sq-kpi .stat-value { font-variant-numeric: tabular-nums; }
+
+header.sticky { box-shadow: 0 1px 0 rgba(15, 23, 42, .04), 0 6px 18px -12px rgba(15, 23, 42, .18); }

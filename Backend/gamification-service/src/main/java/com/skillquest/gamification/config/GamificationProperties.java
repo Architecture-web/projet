@@ -34,6 +34,7 @@ public record GamificationProperties(
             String codeSolutionRoutingKey,
             String courseCompletedQueue,
             String courseCompletedRoutingKey,
-            String quizReminderRoutingKey) {
+            String quizReminderRoutingKey,
+            String quizPublishedRoutingKey) {
     }
 }

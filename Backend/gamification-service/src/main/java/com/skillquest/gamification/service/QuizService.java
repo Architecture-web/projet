@@ -77,7 +77,7 @@ public class QuizService {
         return quizzes.stream()
                 .map(q -> new QuizSummary(q.getId(), q.getCourseId(), q.getTitle(), q.getDescription(),
                         q.getXpReward(), q.getQuestions().size(), best.get(q.getId()), q.getOpensAt(),
-                        q.getClosesAt()))
+                        q.getClosesAt(), q.getModuleId()))
                 .toList();
     }
 
@@ -91,7 +91,7 @@ public class QuizService {
                         q.getOptions().stream().map(o -> new OptionView(o.getId(), o.getText())).toList()))
                 .toList();
         return new QuizDetail(quiz.getId(), quiz.getCourseId(), quiz.getTitle(), quiz.getDescription(),
-                quiz.getXpReward(), questions, quiz.getOpensAt(), quiz.getClosesAt());
+                quiz.getXpReward(), questions, quiz.getOpensAt(), quiz.getClosesAt(), quiz.getModuleId());
     }
 
     /** Corrige une tentative, credite l'XP gagnee puis tente de delivrer le certificat du cours. */

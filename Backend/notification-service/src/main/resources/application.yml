@@ -39,6 +39,8 @@ notification:
     exchange: skillquest.events
     quiz-reminder-queue: notification.quiz-reminder.queue
     quiz-reminder-routing-key: quiz.reminder.due
+    quiz-published-queue: notification.quiz-published.queue
+    quiz-published-routing-key: quiz.published
     badge-unlocked-queue: notification.badge-unlocked.queue
     badge-unlocked-routing-key: gamification.badge.unlocked
     user-registered-queue: notification.user-registered.queue

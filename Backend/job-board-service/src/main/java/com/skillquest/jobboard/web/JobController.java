@@ -148,6 +148,13 @@ public class JobController {
         return jobService.update(id, subject(authentication), isAdmin(authentication), request);
     }
 
+    @Operation(summary = "Supprimer une offre avec ses candidatures (recruteur propriétaire ou admin)")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable String id, Authentication authentication) {
+        jobService.delete(id, subject(authentication), isAdmin(authentication));
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Rouvrir une offre fermée (recruteur propriétaire ou admin)")
     @PatchMapping("/{id}/reopen")
     public JobResponse reopen(@PathVariable String id, Authentication authentication) {

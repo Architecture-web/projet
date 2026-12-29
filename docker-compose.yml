@@ -185,6 +185,12 @@ services:
       <<: *java-env
       DB_URL: jdbc:postgresql://postgres:5432/skillquest_gamification
       CERTIFICATE_SECRET:
+      # Mailpit par défaut (aucun e-mail réel) ; mêmes variables que auth-service
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-dev@skillquest.local}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-dev}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@skillquest.local}
     ports: ["127.0.0.1:8084:8084"]
     depends_on:
       postgres: { condition: service_healthy }

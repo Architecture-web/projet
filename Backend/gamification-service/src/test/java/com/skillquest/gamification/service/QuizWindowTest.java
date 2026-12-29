@@ -68,7 +68,7 @@ class QuizWindowTest extends IntegrationTestBase {
         return admin.createQuiz(new QuizUpsert("c-window", "Quiz fenêtre", null, 10, List.of(
                 new QuestionUpsert("Q1 ?", List.of(new OptionUpsert("A", true), new OptionUpsert("B", false))),
                 new QuestionUpsert("Q2 ?", List.of(new OptionUpsert("A", true), new OptionUpsert("B", false)))),
-                opensAt, closesAt));
+                opensAt, closesAt, null));
     }
 
     private static List<AnswerRequest> answers(AdminQuizView quiz) {

@@ -35,6 +35,7 @@
       <button class="btn btn-primary" type="submit">Rechercher</button>
     </form>
 
+    <div id="levelChips" class="flex flex-wrap gap-2 mb-4"></div>
     <p id="total" class="text-xs text-slate-500 mb-3"></p>
     <div id="courses" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"><div class="sq-empty">Chargement…</div></div>
     <div id="pager"></div>
@@ -47,6 +48,19 @@
     if (isStaff) $('newCourse').classList.remove('hidden');
     $('difficulty').innerHTML += Object.entries(DIFFICULTIES).map(([k, v]) => '<option value="' + k + '">' + v + '</option>').join('');
 
+    // Couleur de la bande supérieure de chaque carte, selon le niveau
+    const LEVEL_BAR = { BEGINNER: 'bg-emerald-500', INTERMEDIATE: 'bg-amber-500', ADVANCED: 'bg-rose-500' };
+
+    // Pastilles de niveau au-dessus de la liste (remplacent visuellement le menu déroulant)
+    function renderChips() {
+      const current = $('difficulty').value;
+      const items = [['', 'Tous les niveaux'], ...Object.entries(DIFFICULTIES)];
+      $('levelChips').innerHTML = items.map(([key, label]) =>
+        '<button type="button" data-level="' + esc(key) + '" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition ' +
+        (current === key ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50') +
+        '">' + esc(label) + '</button>').join('');
+    }
+
     async function loadCourses(page = 0) {
       try {
         const query = new URLSearchParams({ page, size: 9, published: true });
@@ -55,13 +69,19 @@
         const r = await courseApi('?' + query);
         $('total').textContent = r.totalElements + ' cours trouvé(s)';
         $('courses').innerHTML = r.content.map(c =>
-          '<a href="course.html?id=' + enc(c.id) + '" class="card-clean p-5 flex flex-col">' +
-          '<div>' + badge('info', DIFFICULTIES[c.difficulty]) + '</div>' +
-          '<h3 class="font-bold text-slate-900 mt-3">' + esc(c.title) + '</h3>' +
-          '<p class="text-xs text-slate-500 mt-1 flex-1 line-clamp-3">' + esc(c.description || 'Pas de description.') + '</p>' +
-          '<div class="text-xs text-slate-500 mt-4 flex justify-between gap-2"><span>' + c.moduleCount + ' module(s) · ' + c.lessonCount + ' leçon(s)</span>' +
-          '<span class="truncate" data-user="' + esc(c.instructorId) + '"></span></div></a>').join('') ||
-          '<div class="sq-empty md:col-span-2 lg:col-span-3">Aucun cours ne correspond à votre recherche.</div>';
+          '<a href="course.html?id=' + enc(c.id) + '" class="card-clean overflow-hidden flex flex-col group hover:shadow-md transition">' +
+          '<div class="h-1.5 ' + (LEVEL_BAR[c.difficulty] || 'bg-slate-400') + '"></div>' +
+          '<div class="p-5 flex flex-col flex-1">' +
+          '<div class="flex items-center justify-between gap-2">' + badge('info', DIFFICULTIES[c.difficulty]) +
+          '<span class="text-[11px] text-slate-400">' + c.lessonCount + ' leçon(s)</span></div>' +
+          '<h3 class="font-bold text-slate-900 mt-3 group-hover:text-indigo-700">' + esc(c.title) + '</h3>' +
+          '<p class="text-[11px] text-slate-400 mt-1 truncate" data-user="' + esc(c.instructorId) + '"></p>' +
+          '<p class="text-xs text-slate-500 mt-2 flex-1 line-clamp-2">' + esc(c.description || 'Pas de description.') + '</p>' +
+          '<div class="flex items-center justify-between text-xs text-slate-500 mt-4 pt-3 border-t border-slate-100">' +
+          '<span>' + c.moduleCount + ' module(s)</span><span class="font-semibold text-indigo-600">Voir le cours →</span></div>' +
+          '</div></a>').join('') ||
+          '<div class="sq-empty md:col-span-2 lg:col-span-3">Aucun cours ne correspond à votre recherche. ' +
+          '<button type="button" class="btn ml-2" data-reset>Réinitialiser</button></div>';
         $('pager').innerHTML = pager(r);
         fillNames($('courses'));
       } catch (err) { showError(err); $('courses').innerHTML = ''; }
@@ -80,9 +100,24 @@
     }
 
     $('filters').addEventListener('submit', e => { e.preventDefault(); clearMessages(); loadCourses(); });
-    $('difficulty').addEventListener('change', () => loadCourses());
+    $('difficulty').addEventListener('change', () => { renderChips(); loadCourses(); });
+    $('levelChips').addEventListener('click', e => {
+      const b = e.target.closest('[data-level]');
+      if (!b) return;
+      $('difficulty').value = b.dataset.level;
+      renderChips();
+      loadCourses();
+    });
+    $('courses').addEventListener('click', e => {
+      if (!e.target.closest('[data-reset]')) return;
+      $('q').value = '';
+      $('difficulty').value = '';
+      renderChips();
+      loadCourses();
+    });
     bindActions({ page: el => loadCourses(Number(el.dataset.page)) });
     window.addEventListener('pageshow', e => { if (e.persisted) { loadCourses(); loadMine(); } });
+    renderChips();
     loadCourses();
     loadMine();
   </script>

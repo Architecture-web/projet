@@ -76,3 +76,22 @@ const Session = (() => {
 
   return { token, isValid, refresh, authFetch, logout, clear };
 })();
+
+/** Flèche « page précédente » en haut à gauche, sur toutes les pages sauf l'accueil. */
+(function addBackArrow() {
+  const page = window.location.pathname.split('/').pop();
+  if (page === '' || page === 'index.html') return;
+  const add = () => {
+    if (document.getElementById('sqBackArrow')) return;
+    const btn = document.createElement('button');
+    btn.id = 'sqBackArrow';
+    btn.type = 'button';
+    btn.title = 'Page précédente';
+    btn.setAttribute('aria-label', 'Page précédente');
+    btn.textContent = '←';
+    btn.style.cssText = 'position:fixed;top:12px;left:12px;z-index:60;width:38px;height:38px;border-radius:10px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;font-size:20px;line-height:1;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06)';
+    btn.onclick = () => { if (window.history.length > 1) window.history.back(); else window.location.href = 'index.html'; };
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
